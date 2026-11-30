@@ -84,6 +84,7 @@ int main(){
     printf("File Closed Successfully.\n");
 
     spn(processes, count);
+    srt(processes, count); 
 
     return 0;
 }

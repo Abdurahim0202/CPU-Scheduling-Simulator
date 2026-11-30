@@ -114,9 +114,16 @@ void srt(Process processes[], int n) {
     int current_time = 0;
     int completed = 0;
     int selected = -1;
-
+    int previous = -1;
+    double total_turnaround_time = 0;
+    double total_waiting_time = 0;
+    double total_response_time = 0;
+    double average_turnaround_time = 0;
+    double average_waiting_time = 0;
+    double average_response_time = 0;
     for(int i = 0; i < n; i++){
         processes[i].remaining_time = processes[i].burst_time; 
+        processes[i].response_time = -1;
     }
 
     while (completed < n) {
@@ -128,21 +135,56 @@ void srt(Process processes[], int n) {
                 if(selected == -1 || processes[i].remaining_time < processes[selected].remaining_time){
                     selected = i; 
                 }
+                else if(i == previous && selected != previous && processes[i].remaining_time == processes[selected].remaining_time){
+                    selected = i; 
+                }
+                else if(processes[i].remaining_time == processes[selected].remaining_time && i != previous && selected != previous){
+                    if(processes[i].arrival_time < processes[selected].arrival_time){
+                        selected = i; 
+                    }
+                    else if(processes[i].arrival_time == processes[selected].arrival_time && processes[i].pid < processes[selected].pid){
+                        selected = i; 
+                    }
+                }
             }
         }
 
         // Execute for one time unit
         if(selected != -1){
+            if(processes[selected].response_time == -1){
+                processes[selected].response_time = current_time - processes[selected].arrival_time; 
+            }
             processes[selected].remaining_time -= 1;
         }
         current_time += 1; 
-
+        if (selected != -1) {
+            printf("Time %d: P%d (Remaining: %d)\n",
+                current_time,
+                processes[selected].pid,
+                processes[selected].remaining_time);
+        }
+        else {
+            printf("Time %d: IDLE\n", current_time);
+}
 
         // Check whether the process finished
         if(selected != -1 && processes[selected].remaining_time == 0){
             completed += 1; 
             processes[selected].completion_time = current_time; 
+            processes[selected].turnaround_time = current_time - processes[selected].arrival_time; 
+            processes[selected].waiting_time = processes[selected].turnaround_time - processes[selected].burst_time; 
         }
+        previous = selected;
     }
-    printf("SRT scheduling initialized for %d processes.\n", n);
+    for(int i = 0; i < n; i++){
+        total_response_time += processes[i].response_time; 
+        total_turnaround_time += processes[i].turnaround_time; 
+        total_waiting_time += processes[i].waiting_time; 
+    }
+    average_response_time = total_response_time / n; 
+    average_turnaround_time = total_turnaround_time / n; 
+    average_waiting_time = total_waiting_time / n; 
+    printf("\nSRT Average Turnaround Time = %.2f\n", average_turnaround_time);
+    printf("SRT Average Waiting Time = %.2f\n", average_waiting_time);
+    printf("SRT Average Response Time = %.2f\n", average_response_time);
 }
