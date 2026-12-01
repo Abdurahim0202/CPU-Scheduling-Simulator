@@ -115,6 +115,10 @@ void srt(Process processes[], int n) {
     int completed = 0;
     int selected = -1;
     int previous = -1;
+    int execution_order[300];
+    int execution_start[300];
+    int execution_end[300];
+    int execution_count = 0;
     double total_turnaround_time = 0;
     double total_waiting_time = 0;
     double total_response_time = 0;
@@ -148,7 +152,7 @@ void srt(Process processes[], int n) {
                 }
             }
         }
-
+        int interval_start = current_time;
         // Execute for one time unit
         if(selected != -1){
             if(processes[selected].response_time == -1){
@@ -157,15 +161,17 @@ void srt(Process processes[], int n) {
             processes[selected].remaining_time -= 1;
         }
         current_time += 1; 
-        if (selected != -1) {
-            printf("Time %d: P%d (Remaining: %d)\n",
-                current_time,
-                processes[selected].pid,
-                processes[selected].remaining_time);
+
+        if (execution_count > 0 &&
+            execution_order[execution_count - 1] == selected) {
+            execution_end[execution_count - 1] = current_time;
         }
         else {
-            printf("Time %d: IDLE\n", current_time);
-}
+            execution_order[execution_count] = selected;
+            execution_start[execution_count] = interval_start;
+            execution_end[execution_count] = current_time;
+            execution_count++;
+        }
 
         // Check whether the process finished
         if(selected != -1 && processes[selected].remaining_time == 0){
@@ -187,4 +193,20 @@ void srt(Process processes[], int n) {
     printf("\nSRT Average Turnaround Time = %.2f\n", average_turnaround_time);
     printf("SRT Average Waiting Time = %.2f\n", average_waiting_time);
     printf("SRT Average Response Time = %.2f\n", average_response_time);
+    for (int i = 0; i < execution_count; i++) {
+        if (execution_order[i] == -1) {
+            printf("| IDLE ");
+        }
+        else {
+            printf("| P%d ", processes[execution_order[i]].pid);
+        }
+    }
+
+    printf("|\n");
+
+    for (int i = 0; i < execution_count; i++) {
+        printf("%d     ", execution_start[i]);
+    }
+
+    printf("%d\n", execution_end[execution_count-1]);
 }

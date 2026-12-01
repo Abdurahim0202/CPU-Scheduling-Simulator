@@ -1,0 +1,4 @@
+ main.c        |  1 [32m+[m
+ processes.txt |  7 [32m++++[m[31m---[m
+ scheduler.c   | 48 [32m+++++++++++++++++++++++++++++++++++++++++++++[m[31m---[m
+ 3 files changed, 50 insertions(+), 6 deletions(-)
