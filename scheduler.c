@@ -210,3 +210,19 @@ void srt(Process processes[], int n) {
 
     printf("%d\n", execution_end[execution_count-1]);
 }
+
+void round_robin(Process processes[], int n, int quantum){
+    typedef struct {
+    int items[100];
+    int front;
+    int rear;
+    int count;
+    } Queue;
+
+    Queue ready_queue;
+
+    ready_queue.front = 0;
+    ready_queue.rear = 0;
+    ready_queue.count = 0;
+
+}
