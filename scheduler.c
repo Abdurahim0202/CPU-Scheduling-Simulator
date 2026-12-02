@@ -1,5 +1,14 @@
 #include <stdio.h>
+#include <stdbool.h>
 #include "scheduler.h"
+#define QUEUE_SIZE 5
+
+typedef struct {
+    int items[QUEUE_SIZE];
+    int front;
+    int rear;
+    int count;
+} Queue;
 
 void spn(Process processes[], int n) {
     int current_time = 0;
@@ -211,18 +220,65 @@ void srt(Process processes[], int n) {
     printf("%d\n", execution_end[execution_count-1]);
 }
 
-void round_robin(Process processes[], int n, int quantum){
-    typedef struct {
-    int items[100];
-    int front;
-    int rear;
-    int count;
-    } Queue;
+void enqueue(Queue *q, int value){
+    if(q->count != QUEUE_SIZE){
+        q->items[q->rear] = value; 
+        q->rear = (q->rear + 1) % QUEUE_SIZE;
+        q->count++;
+    }
+}
 
+int dequeue(Queue *q){
+    if(q->count != 0){
+        int value = q->items[q->front];
+        q->front = (q->front + 1) % QUEUE_SIZE;
+        q->count--;
+        return value;
+    }
+    return -1;
+}
+
+void round_robin(Process processes[], int n, int quantum){
     Queue ready_queue;
+    int completed = 0;
+    int current_time = 0;
+    int admitted[100] = {0}; // Array to track admitted processes
+    double total_turnaround_time = 0;
+    double total_waiting_time = 0;
+    double total_response_time = 0;
+    double average_turnaround_time = 0;
+    double average_waiting_time = 0;
+    double average_response_time = 0;
 
     ready_queue.front = 0;
     ready_queue.rear = 0;
     ready_queue.count = 0;
 
+    for(int i = 0; i < n; i++){
+        processes[i].remaining_time = processes[i].burst_time; 
+        processes[i].response_time = -1;
+    }
+
+    while(completed < n){
+        while (true) {
+            int selected = -1;
+            // Implementation for selecting process
+            for(int i = 0; i < n; i++){
+                if(processes[i].arrival_time <= current_time && !admitted[i]){
+                    if(selected == -1 || processes[i].arrival_time < processes[selected].arrival_time || 
+                    (processes[i].arrival_time == processes[selected].arrival_time && processes[i].pid < processes[selected].pid)){
+                        selected = i;
+                    }
+                }
+            }
+            if(selected != -1){
+                enqueue(&ready_queue, selected);
+                admitted[selected] = 1; 
+            }
+            else{
+                break; 
+            }
+        }
+        
+    }
 }
