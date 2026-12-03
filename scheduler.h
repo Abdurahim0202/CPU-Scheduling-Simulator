@@ -1,6 +1,22 @@
 #ifndef SCHEDULER_H
 #define SCHEDULER_H
 
+/*
+ * One process the schedulers run.
+ *
+ * pid, arrival_time, and burst_time come from processes.txt.
+ * The other fields are filled in while a scheduler runs.
+ *
+ * remaining_time   CPU time still left. Preemptive algorithms
+ *                  (SRT, round robin) shrink this each slice.
+ * completion_time  clock value when the process finishes.
+ * turnaround_time  completion_time - arrival_time
+ *                  (total time the process spends in the system)
+ * waiting_time     turnaround_time - burst_time
+ *                  (time spent ready, not on the CPU)
+ * response_time    time from arrival until the process first
+ *                  gets the CPU. -1 means it has not run yet.
+ */
 typedef struct {
     int pid;
     int arrival_time;
@@ -12,8 +28,13 @@ typedef struct {
     int response_time;
 } Process;
 
+/* Shortest Process Next: non-preemptive. Once a process starts, it runs to completion. */
 void spn(Process processes[], int n);
+
+/* Shortest Remaining Time: preemptive. Re-picks the shortest job every time unit. */
 void srt(Process processes[], int n);
+
+/* Round robin: each process runs for at most `quantum` time units, then yields. */
 void round_robin(Process processes[], int n, int quantum);
 
 #endif

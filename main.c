@@ -2,6 +2,20 @@
 #include <ctype.h>
 #include "scheduler.h"
 
+/*
+ * Reads processes.txt, checks the data, then runs one scheduler.
+ *
+ * File layout:
+ *   first line:  how many processes (1 to 100)
+ *   each later line:  pid  arrival_time  burst_time
+ *
+ * Example (see processes.txt):
+ *   4
+ *   1 0 12
+ *   2 2 7
+ *   3 4 3
+ *   4 5 1
+ */
 int main(){
     FILE *file = fopen("processes.txt", "r");
 
@@ -27,6 +41,7 @@ int main(){
         return 1;
     }
     
+    /* Zero-fill so metric fields start at 0 before a scheduler writes them. */
     Process processes[100] = {0};
     for (int i = 0; i < count; i++){
         result = fscanf(file, "%d %d %d", 
@@ -53,6 +68,7 @@ int main(){
             fclose(file);
             return 1;
         }
+        /* PIDs must be unique so the Gantt chart and tie-breaks stay unambiguous. */
         for(int j = 0; j < i; j++){
             if(processes[i].pid == processes[j].pid){
                 printf("Duplicate PID found for process %d. PID must be unique.\n", i + 1);
@@ -62,6 +78,7 @@ int main(){
         }
         processes[i].remaining_time = processes[i].burst_time;
     }
+    /* Anything left in the file that is not whitespace is a format error. */
     int ch;
     while ((ch = fgetc(file)) != EOF) {
         if (!isspace(ch)) {
@@ -83,6 +100,7 @@ int main(){
     fclose(file);
     printf("File Closed Successfully.\n");
 
+    /* Uncomment the scheduler you want to run. Only one should be active. */
     //spn(processes, count);
     //srt(processes, count); 
     round_robin(processes, count, 2);
