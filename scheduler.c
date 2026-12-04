@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdbool.h>
-#include <limits.h>
+#include <stdint.h>
+#include <stdlib.h>
 #include "scheduler.h"
 #define QUEUE_SIZE 100
 
@@ -12,7 +13,7 @@
  * rear   next index to insert
  * count  how many indexes are currently stored
  *
- * The queue wraps with modulo QUEUE_SIZE, so it holds up to 100
+ * The queue wraps with modulo QUEUE_SIZE, so it holds at most 5
  * processes. enqueue() silently drops a value when the queue is full.
  */
 typedef struct {
@@ -290,52 +291,55 @@ int dequeue(Queue *q){
     return -1;
 }
 
-/* Add newly arrived processes in arrival order, breaking ties by PID. */
-static void admit_arrivals(Process processes[], int n, int current_time,
-                           int admitted[], Queue *ready_queue){
-    while (true) {
-        int selected = -1;
-        for (int i = 0; i < n; i++) {
-            if (processes[i].arrival_time <= current_time && !admitted[i]) {
-                if (selected == -1 ||
-                    processes[i].arrival_time < processes[selected].arrival_time ||
-                    (processes[i].arrival_time == processes[selected].arrival_time &&
-                     processes[i].pid < processes[selected].pid)) {
-                    selected = i;
+/*
+ * Round robin. Each turn a ready process runs for up to `quantum`
+ * time units (or until it finishes, if less remains), then goes
+ * to the back of the ready queue.
+ */
+
+ static void admit_arrivals(Process processes[], int n, int current_time,
+    int admitted[], Queue *ready_queue) {
+ /* Arrival admission loop. */
+        while (true) {
+            int selected = -1;
+            for(int i = 0; i < n; i++){
+                if(processes[i].arrival_time <= current_time && !admitted[i]){
+                    if(selected == -1 || processes[i].arrival_time < processes[selected].arrival_time ||
+                    (processes[i].arrival_time == processes[selected].arrival_time && processes[i].pid < processes[selected].pid)){
+                        selected = i;
+                    }
                 }
             }
+            //
+            if(selected != -1){
+                enqueue(ready_queue, selected);
+                printf("Admitted P%d at time %d\n", // temp test print
+                    processes[selected].pid, current_time);
+                admitted[selected] = 1;
+            }
+            else{
+                break;
+            }
         }
-        if (selected == -1) {
-            break;
-        }
-
-        enqueue(ready_queue, selected);
-        admitted[selected] = 1;
-    }
 }
 
-/*
- * RR (Round Robin) gives each ready process a turn in FIFO order.
- *
- * Take the process at the front of the ready queue and run it for
- * up to one quantum. If it finishes early, record its completion
- * time. If it still has work left, put it at the back of the queue.
- *
- * Add new arrivals in arrival-time order, with smaller PID first
- * for simultaneous arrivals. Arrivals during the turn or exactly
- * when it ends join before the running process is requeued.
- *
- * If the queue is empty, jump to the next arrival and show the
- * gap as IDLE. Consecutive turns by the same process appear as
- * one interval in the Gantt chart.
- */
-void round_robin(Process processes[], int n, int quantum){
-    if (quantum <= 0) {
-        printf("Invalid quantum. Enter a positive integer.\n");
-        return;
-    }
+typedef struct {
+    int pid; // -1 means IDLE.
+    int start_time;
+} RrInterval;
 
+typedef struct {
+    RrInterval *intervals;
+    size_t count;
+    size_t capacity;
+    bool failed;
+} RrChart;
+
+static void record_rr_interval(RrChart *chart, int pid, int start_time);
+
+void round_robin(Process processes[], int n, int quantum){
     Queue ready_queue;
+    RrChart chart = {0};
     int completed = 0;
     int current_time = 0;
 
@@ -354,101 +358,131 @@ void round_robin(Process processes[], int n, int quantum){
     ready_queue.count = 0;
 
     for(int i = 0; i < n; i++){
-        processes[i].remaining_time = processes[i].burst_time; 
+        processes[i].remaining_time = processes[i].burst_time;
         processes[i].response_time = -1;
     }
 
-    // Print a boundary only when the CPU changes jobs or becomes idle.
-    int previous = -2; // The chart has no interval yet. -1 represents IDLE.
-    printf("\nRound Robin Gantt Chart (quantum = %d):\n", quantum);
+        while(completed < n){
 
-    while (completed < n) {
-        admit_arrivals(processes, n, current_time, admitted, &ready_queue);
+            // Check arrival
+            admit_arrivals(processes, n, current_time, admitted, &ready_queue);
 
-        if (ready_queue.count == 0) {
-            printf("%d | IDLE | ", current_time);
-            previous = -1;
-
-            // Skip directly to the next arrival.
-            int next_arrival = -1;
-            for (int i = 0; i < n; i++) {
-                if (!admitted[i] &&
-                    (next_arrival == -1 || processes[i].arrival_time < next_arrival)) {
-                    next_arrival = processes[i].arrival_time;
-                }
+            // If no process is ready, advance one time unit and check for arrivals again.
+            if (ready_queue.count == 0){
+                record_rr_interval(&chart, -1, current_time);
+                printf("CPU idle at time %d\n", current_time); // test print
+                current_time ++;
+                continue;
             }
-            current_time = next_arrival;
-            continue;
+            // Take the next process from the front of the ready queue.
+            int running = dequeue(&ready_queue);
+
+            printf("Dispatching P%d at time %d\n",
+                processes[running].pid, current_time);
+
+            int time_used = quantum;
+
+            if (processes[running].remaining_time < quantum) {
+                time_used = processes[running].remaining_time;
+            }
+
+            // Record how long the process waited for its first turn.
+            if (processes[running].response_time == -1) {
+                processes[running].response_time = current_time - processes[running].arrival_time;
+            }
+
+            // Record who ran and when this turn started.
+            record_rr_interval(&chart, processes[running].pid, current_time);
+
+            // Advance the clock and subtract the work completed this turn.
+            processes[running].remaining_time = processes[running].remaining_time - time_used;
+            current_time = current_time + time_used;
+
+            // process either Finish or Rejoin state
+            admit_arrivals(processes, n, current_time, admitted, &ready_queue);
+
+            // if process has remaining work, put in back of line else print completion, TAT & waiting time
+            if (processes[running].remaining_time > 0) {
+                enqueue(&ready_queue, running);
+            } else {
+                processes[running].completion_time = current_time;
+                processes[running].turnaround_time = processes[running].completion_time - processes[running].arrival_time;
+                processes[running].waiting_time = processes[running].turnaround_time - processes[running].burst_time;
+                completed++;
+            }
         }
 
-        int running = dequeue(&ready_queue);
-        int time_used = quantum;
-        if (processes[running].remaining_time < quantum) {
-            time_used = processes[running].remaining_time;
-        }
-
-        if (time_used > INT_MAX - current_time) {
-            printf("\nSimulation time exceeds the supported integer range.\n");
-            return;
-        }
-
-        if (running != previous) {
-            printf("%d | P%d | ", current_time, processes[running].pid);
-            previous = running;
-        }
-
-        // Record how long the process waited for its first turn.
-        if (processes[running].response_time == -1) {
-            processes[running].response_time = current_time - processes[running].arrival_time;
-        }
-
-        // Advance the clock and subtract the work done this turn.
-        processes[running].remaining_time = processes[running].remaining_time - time_used;
-        current_time = current_time + time_used;
-
-        // Let new arrivals join before the running process goes back in line.
-        admit_arrivals(processes, n, current_time, admitted, &ready_queue);
-
-        if (processes[running].remaining_time > 0) {
-            enqueue(&ready_queue, running);
-        } else {
-            processes[running].completion_time = current_time;
-            processes[running].turnaround_time = current_time - processes[running].arrival_time;
-            processes[running].waiting_time =
-                processes[running].turnaround_time - processes[running].burst_time;
-            completed++;
-        }
-    }
-
-    printf("%d\n", current_time);
-
-    // Print one row per process and add its times to the totals.
-    printf("\nPID AT BT CT TAT WT RespT\n");
+    // Total wait, TAT, response times, busy time
     for (int i = 0; i < n; i++) {
-        printf("P%d %d %d %d %d %d %d\n", processes[i].pid,
-               processes[i].arrival_time, processes[i].burst_time,
-               processes[i].completion_time, processes[i].turnaround_time,
-               processes[i].waiting_time, processes[i].response_time);
         total_response_time += processes[i].response_time;
         total_turnaround_time += processes[i].turnaround_time;
         total_waiting_time += processes[i].waiting_time;
         total_busy_time += processes[i].burst_time;
     }
 
-    // calculate average response, TAT, waiting time
+    // print average response, TAT, waiting time
     average_response_time = total_response_time / completed;
     average_turnaround_time = total_turnaround_time / completed;
     average_waiting_time = total_waiting_time / completed;
 
-    printf("\nRound Robin Average Turnaround Time = %.2f\n", average_turnaround_time);
+    printf("\n Round Robin Average Turnaround Time = %.2f\n", average_turnaround_time);
     printf("Round Robin Average Waiting Time = %.2f\n", average_waiting_time);
     printf("Round Robin Average Response Time = %.2f\n", average_response_time);
 
     // Calculate how many processes finished per time unit.
     double throughput = (double)completed / current_time;
-    double cpu_utilization = (total_busy_time / current_time) * 100.0;
+    double cpu_utilization = ((double)total_busy_time / current_time) * 100.0;
 
     printf("Round Robin Throughput = %.4f processes per time unit\n", throughput);
     printf("Round Robin CPU Utilization = %.2f%%\n", cpu_utilization);
 
+    // Top row shows which process ran in each interval.
+    printf("\nRound Robin Gantt Chart (quantum = %d):\n", quantum);
+    if (chart.failed) {
+        printf("Unable to store the Gantt chart.\n");
+    } else {
+        for (size_t i = 0; i < chart.count; i++) {
+            int pid = chart.intervals[i].pid;
+            if (pid == -1) {
+                printf("| %-11s", "IDLE");
+            } else {
+                printf("| P%-10d", pid);
+            }
+        }
+        printf("|\n");
+
+        // Bottom row shows the interval boundaries.
+        for (size_t i = 0; i < chart.count; i++) {
+            printf("%-13d", chart.intervals[i].start_time);
+        }
+        printf("%d\n", current_time);
+    }
+    free(chart.intervals);
+}
+
+static void record_rr_interval(RrChart *chart, int pid, int start_time){
+    // The previous interval continues if the CPU is doing the same thing.
+    if (chart->failed ||
+        (chart->count > 0 && chart->intervals[chart->count - 1].pid == pid)) {
+        return;
+    }
+
+    // Grow the chart when it runs out of room.
+    if (chart->count == chart->capacity) {
+        if (chart->capacity > SIZE_MAX / sizeof(RrInterval) / 2) {
+            chart->failed = true;
+            return;
+        }
+        size_t capacity = chart->capacity == 0 ? 16 : chart->capacity * 2;
+        RrInterval *intervals = realloc(chart->intervals, capacity * sizeof(*intervals));
+        if (intervals == NULL) {
+            chart->failed = true;
+            return;
+        }
+        chart->intervals = intervals;
+        chart->capacity = capacity;
+    }
+
+    chart->intervals[chart->count] = (RrInterval){pid, start_time};
+    chart->count++;
 }
