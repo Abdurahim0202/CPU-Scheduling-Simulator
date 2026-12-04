@@ -55,6 +55,7 @@ void spn(Process processes[], int n) {
     double average_waiting_time = 0;
     double average_response_time = 0;
 
+    // Pick the ready process with the shortest total burst.
     while(completed < n){
         selected = -1;  
         for (int i = 0; i < n; i++){
@@ -91,7 +92,7 @@ void spn(Process processes[], int n) {
             continue;
         }
         else{
-            /* Non-preemptive: add the whole burst in one slice. */
+            // Run the whole burst, then record the process's finish and waiting times.
             int start_time = current_time;
             execution_order[execution_count] = selected;
             execution_start[execution_count] = start_time;
@@ -114,6 +115,7 @@ void spn(Process processes[], int n) {
             );
         }
     }
+    // Add up the finished processes' times before calculating the averages.
     for (int i = 0; i < n; i++) {
         total_turnaround_time += processes[i].turnaround_time;
         total_waiting_time += processes[i].waiting_time;
@@ -189,6 +191,7 @@ void srt(Process processes[], int n) {
         processes[i].response_time = -1;
     }
 
+    // Check which ready process has the least work left at each tick.
     while (completed < n) {
         selected = -1;
 
@@ -212,6 +215,7 @@ void srt(Process processes[], int n) {
                 }
             }
         }
+        // Run the selected process for one tick or let the CPU sit idle.
         int interval_start = current_time;
         if(selected != -1){
             /* First time this process reaches the CPU. */
@@ -234,6 +238,7 @@ void srt(Process processes[], int n) {
             execution_count++;
         }
 
+        // Record the finish once the selected process has no work left.
         if(selected != -1 && processes[selected].remaining_time == 0){
             completed += 1; 
             processes[selected].completion_time = current_time; 
@@ -253,6 +258,7 @@ void srt(Process processes[], int n) {
     printf("\nSRT Average Turnaround Time = %.2f\n", average_turnaround_time);
     printf("SRT Average Waiting Time = %.2f\n", average_waiting_time);
     printf("SRT Average Response Time = %.2f\n", average_response_time);
+    // Print who ran on the top row and the time boundaries below.
     for (int i = 0; i < execution_count; i++) {
         if (execution_order[i] == -1) {
             printf("| IDLE ");
@@ -299,18 +305,20 @@ int dequeue(Queue *q){
 
  static void admit_arrivals(Process processes[], int n, int current_time,
     int admitted[], Queue *ready_queue) {
- /* Arrival admission loop. */
+        // Keep checking until everyone who has arrived has joined the line.
         while (true) {
-            int selected = -1;
+            int selected = -1; // This scan hasn't picked a process yet.
             for(int i = 0; i < n; i++){
+                // Check for processes that have arrived and haven't joined before.
                 if(processes[i].arrival_time <= current_time && !admitted[i]){
+                    // Pick the earliest arrival. Use the smaller PID if they arrived together.
                     if(selected == -1 || processes[i].arrival_time < processes[selected].arrival_time ||
                     (processes[i].arrival_time == processes[selected].arrival_time && processes[i].pid < processes[selected].pid)){
                         selected = i;
                     }
                 }
             }
-            //
+            // Add the process by its array index and mark it as checked in.
             if(selected != -1){
                 enqueue(ready_queue, selected);
                 printf("Admitted P%d at time %d\n", // temp test print
@@ -323,18 +331,21 @@ int dequeue(Queue *q){
         }
 }
 
+// One chart entry saves who ran and when that interval started.
 typedef struct {
     int pid; // -1 means IDLE.
     int start_time;
 } RrInterval;
 
+// Keep track of the saved entries and how much room the chart has.
 typedef struct {
     RrInterval *intervals;
-    size_t count;
-    size_t capacity;
-    bool failed;
+    size_t count;    // How many entries we've saved.
+    size_t capacity; // How many entries fit right now.
+    bool failed;    // Set if the chart runs out of room and can't grow.
 } RrChart;
 
+// Declare the chart helper here so Round Robin can call it before its definition below.
 static void record_rr_interval(RrChart *chart, int pid, int start_time);
 
 void round_robin(Process processes[], int n, int quantum){
@@ -364,7 +375,7 @@ void round_robin(Process processes[], int n, int quantum){
 
         while(completed < n){
 
-            // Check arrival
+            // Add new arrivals to the back of the ready queue.
             admit_arrivals(processes, n, current_time, admitted, &ready_queue);
 
             // If no process is ready, advance one time unit and check for arrivals again.
@@ -380,6 +391,7 @@ void round_robin(Process processes[], int n, int quantum){
             printf("Dispatching P%d at time %d\n",
                 processes[running].pid, current_time);
 
+            // Use a full quantum unless the process can finish sooner.
             int time_used = quantum;
 
             if (processes[running].remaining_time < quantum) {
@@ -398,10 +410,10 @@ void round_robin(Process processes[], int n, int quantum){
             processes[running].remaining_time = processes[running].remaining_time - time_used;
             current_time = current_time + time_used;
 
-            // process either Finish or Rejoin state
+            // Let new arrivals join before the running process goes back in line.
             admit_arrivals(processes, n, current_time, admitted, &ready_queue);
 
-            // if process has remaining work, put in back of line else print completion, TAT & waiting time
+            // Put unfinished work back in line or record the process's finish.
             if (processes[running].remaining_time > 0) {
                 enqueue(&ready_queue, running);
             } else {
