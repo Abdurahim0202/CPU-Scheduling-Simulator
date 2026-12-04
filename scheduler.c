@@ -51,6 +51,7 @@ void spn(Process processes[], int n) {
     double total_turnaround_time = 0;
     double total_waiting_time = 0;
     double total_response_time = 0;
+    double total_busy_time = 0;
     double average_turnaround_time = 0;
     double average_waiting_time = 0;
     double average_response_time = 0;
@@ -120,6 +121,7 @@ void spn(Process processes[], int n) {
         total_turnaround_time += processes[i].turnaround_time;
         total_waiting_time += processes[i].waiting_time;
         total_response_time += processes[i].response_time;
+        total_busy_time += processes[i].burst_time;
     }
     average_turnaround_time = total_turnaround_time / n;
     average_waiting_time = total_waiting_time / n;
@@ -128,6 +130,10 @@ void spn(Process processes[], int n) {
     printf("Average Turnaround Time = %.2f\n", average_turnaround_time);
     printf("Average Waiting Time = %.2f\n", average_waiting_time);
     printf("Average Response Time = %.2f\n", average_response_time);
+
+    // Calculate how much of the total time the CPU was busy.
+    double cpu_utilization = (total_busy_time / current_time) * 100.0;
+    printf("SPN CPU Utilization = %.2f%%\n", cpu_utilization);
 
     printf("\n");
 
@@ -183,6 +189,7 @@ void srt(Process processes[], int n) {
     double total_turnaround_time = 0;
     double total_waiting_time = 0;
     double total_response_time = 0;
+    double total_busy_time = 0;
     double average_turnaround_time = 0;
     double average_waiting_time = 0;
     double average_response_time = 0;
@@ -251,6 +258,7 @@ void srt(Process processes[], int n) {
         total_response_time += processes[i].response_time; 
         total_turnaround_time += processes[i].turnaround_time; 
         total_waiting_time += processes[i].waiting_time; 
+        total_busy_time += processes[i].burst_time;
     }
     average_response_time = total_response_time / n; 
     average_turnaround_time = total_turnaround_time / n; 
@@ -258,6 +266,11 @@ void srt(Process processes[], int n) {
     printf("\nSRT Average Turnaround Time = %.2f\n", average_turnaround_time);
     printf("SRT Average Waiting Time = %.2f\n", average_waiting_time);
     printf("SRT Average Response Time = %.2f\n", average_response_time);
+
+    // Calculate how much of the total time the CPU was busy.
+    double cpu_utilization = (total_busy_time / current_time) * 100.0;
+    printf("SRT CPU Utilization = %.2f%%\n", cpu_utilization);
+
     // Print who ran on the top row and the time boundaries below.
     for (int i = 0; i < execution_count; i++) {
         if (execution_order[i] == -1) {

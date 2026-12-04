@@ -127,7 +127,7 @@ int main(){
     long quantum = strtol(quantum_input, &end, 10);
 
     if (end == quantum_input || errno == ERANGE ||
-        quantum <= 0 || quantum > INT_MAX) {
+        quantum <= 0 || quantum > 5) {
         printf("Invalid quantum. Enter a positive integer.\n");
         return 1;
     }
