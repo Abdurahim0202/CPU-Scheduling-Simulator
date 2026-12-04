@@ -74,7 +74,7 @@ static void record_mlfq_interval(MLFQInterval *last, MLFQInterval next){
     }
 }
 
-void mlfq(Process processes[], int n){
+SchedulerStats mlfq(Process processes[], int n){
     MLFQQueue queues[3] = {0}; // Three queues for MLFQ
     int current_time = 0;
     int completed = 0;
@@ -88,7 +88,7 @@ void mlfq(Process processes[], int n){
     double total_busy_time = 0;
     if (n <= 0 || n > QUEUE_SIZE) {
         printf("Error: Invalid number of processes.\n");
-        return;
+        return (SchedulerStats){0};
     }
     for(int i = 0; i < n; i++){
         processes[i].remaining_time = processes[i].burst_time; 
@@ -152,7 +152,7 @@ void mlfq(Process processes[], int n){
         }
         if (running < 0 || running >= n) {
             printf("Error: No valid process selected.\n");
-            return;
+            return (SchedulerStats){0};
         }
         // Run until the process finishes or uses up the time left in its turn.
         int execution_time = (processes[running].remaining_time < remaining_quantum[running]) ? processes[running].remaining_time : remaining_quantum[running];
@@ -217,11 +217,26 @@ void mlfq(Process processes[], int n){
         total_response += processes[i].response_time;
         total_busy_time += processes[i].burst_time;
     }
-    printf("Average Waiting Time: %.2f\n", total_waiting / n);
-    printf("Average Turnaround Time: %.2f\n", total_turnaround / n);
-    printf("Average Response Time: %.2f\n", total_response / n);
+    double average_waiting_time = total_waiting / n;
+    double average_turnaround_time = total_turnaround / n;
+    double average_response_time = total_response / n;
+    printf("Average Waiting Time: %.2f\n", average_waiting_time);
+    printf("Average Turnaround Time: %.2f\n", average_turnaround_time);
+    printf("Average Response Time: %.2f\n", average_response_time);
 
     // Calculate how much of the total time the CPU was busy.
     double cpu_utilization = (total_busy_time / current_time) * 100.0;
     printf("MLFQ CPU Utilization = %.2f%%\n", cpu_utilization);
+
+    // Calculate how many processes finished per time unit.
+    double throughput = (double)completed / current_time;
+    printf("MLFQ Throughput = %.4f processes per time unit\n", throughput);
+
+    return (SchedulerStats){
+        .average_waiting_time = average_waiting_time,
+        .average_turnaround_time = average_turnaround_time,
+        .average_response_time = average_response_time,
+        .cpu_utilization = cpu_utilization,
+        .throughput = throughput
+    };
 }
