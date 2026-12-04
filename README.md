@@ -17,7 +17,7 @@ The simulator prints scheduling timelines (Gantt charts) and performance measure
 
 | File | Purpose |
 | --- | --- |
-| `main.c` | Reads and validates `processes.txt`, obtains the RR time quantum, and invokes the scheduling algorithms. |
+| `main.c` | Loads and validates process files, handles the test case and scheduler menus, and prints the comparison table. |
 | `scheduler.h` | Defines the shared `Process` structure and scheduling function declarations. |
 | `scheduler.c` | Implements SPN, SRT, and Round Robin, including their scheduling output. |
 | `mlfq.c` | Implements MLFQ queues, process admission, execution, demotion, preemption, and timeline output. |
@@ -45,19 +45,19 @@ Run the simulator:
 ./scheduler
 ```
 
-The verified integrated version runs **SPN, SRT, Round Robin, and MLFQ in sequence** for the same input data. When prompted, enter a **positive integer time quantum** for Round Robin. MLFQ uses its own fixed queue-specific quanta and does not use this entered value.
+The simulator starts with `processes.txt`. Choose **1–4** to run an individual scheduler, **5** to compare all four on the active workload, or **6** to exit. Round Robin and Compare All ask for an integer quantum from **1 to 5**. MLFQ uses its own fixed queue quanta.
 
 For example:
 
 ```text
-Enter a positive integer time quantum: 2
+Enter the Round Robin time quantum (1-5): 2
 ```
 
-To try a different workload, edit `processes.txt` and rerun `./scheduler`. Recompile after changing C source files.
+Choose **7. Select Test Case** to switch between the default workload and the four saved cases in `test_cases/` during the same session. Run the program from the project directory so it can find the input files.
 
 ## Input Format
 
-The simulator reads from `processes.txt` in this format:
+The default file and saved test cases use this format:
 
 ```text
 4
@@ -128,7 +128,7 @@ The program produces text-based Gantt charts showing execution order and interva
 | Waiting time (WT) | TAT − burst time |
 | Response time (RespT) | First CPU start time − arrival time |
 
-Average waiting, turnaround, and response times are displayed for all four algorithms in the verified integrated run. Round Robin additionally displays CPU utilization and throughput. **CPU utilization and throughput were not yet shown for SPN, SRT, or MLFQ in the last verified output.**
+All four algorithms display average waiting, turnaround, and response times, CPU utilization, and throughput. Compare All shows the five metrics together in one table.
 
 For reference:
 
@@ -222,9 +222,7 @@ The team also tested initial idle time and processes finishing exactly at MLFQ q
 
 ## Current Scope and Remaining Improvements
 
-The latest verified integrated `main.c` executes the four algorithms consecutively rather than presenting the assignment's required interactive menu with individual algorithm choices, a **Compare All Algorithms** option, and an **Exit** option. A combined comparison table has also not been verified. These should be completed before final submission if they remain absent in the current repository.
-
-Other improvements include displaying CPU utilization and throughput consistently for every algorithm, standardizing Gantt chart formatting, and adding automated tests.
+SPN and Round Robin print per-process results. SRT and MLFQ still need to print the per-process results they calculate.
 
 ## AI Assistance
 
