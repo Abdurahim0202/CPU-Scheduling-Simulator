@@ -15,5 +15,5 @@ typedef struct {
 void spn(Process processes[], int n);
 void srt(Process processes[], int n);
 void round_robin(Process processes[], int n, int quantum);
-
+void mlfq(Process processes[], int n);
 #endif

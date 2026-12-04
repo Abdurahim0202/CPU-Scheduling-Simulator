@@ -85,7 +85,7 @@ int main(){
 
     //spn(processes, count);
     //srt(processes, count); 
-    round_robin(processes, count, 2);
-
+    //round_robin(processes, count, 2);
+    mlfq(processes, count);
     return 0;
 }

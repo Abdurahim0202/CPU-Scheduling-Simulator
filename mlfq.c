@@ -43,6 +43,7 @@ void mlfq(Process processes[], int n){
     int admitted[100] = {0};
     int queue_level[100]; // Assuming a maximum of 100 processes
     int quantums[3] = {2, 4, 8}; // Time quantums for each queue
+    int remaining_quantum[100] = {0};
     for(int i = 0; i < n; i++){
         processes[i].remaining_time = processes[i].burst_time; 
         processes[i].response_time = -1;
@@ -50,28 +51,111 @@ void mlfq(Process processes[], int n){
     }
 
     while(completed < n){
-        int selected = -1;
-        for(int i = 0; i < n; i++){
-            if(processes[i].arrival_time <= current_time && !admitted[i]){
-                if(selected == -1 || processes[i].arrival_time < processes[selected].arrival_time ||
-                   (processes[i].arrival_time == processes[selected].arrival_time && processes[i].pid < processes[selected].pid)){
-                    selected = i;
+        int running = -1;
+        int level = -1;
+
+        while (1) {
+            int selected = -1;
+            for(int i = 0; i < n; i++){
+                if(processes[i].arrival_time <= current_time && !admitted[i]){
+                    if(selected == -1 || processes[i].arrival_time < processes[selected].arrival_time ||
+                    (processes[i].arrival_time == processes[selected].arrival_time && processes[i].pid < processes[selected].pid)){
+                        selected = i;
+                    }
                 }
             }
+            if(selected != -1){
+                mlfq_enqueue(&queues[0], selected); // Admit to the highest priority queue
+                admitted[selected] = 1;
+                remaining_quantum[selected] = quantums[0]; // Initialize remaining quantum for the process
+            }
+            else{
+                break;
+            }
         }
-        if(selected != -1){
-            mlfq_enqueue(&queues[0], selected); // Admit to the highest priority queue
-            admitted[selected] = 1;
-        }
-        current_time++; // Increment time to simulate the passage of time
+        //current_time++; // Increment time to simulate the passage of time
         if(queues[0].count == 0 && queues[1].count == 0 && queues[2].count == 0){
             int min_arrival = -1;
             for (int i = 0; i < n; i++){
-                if((processes[i].arrival_time < min_arrival || min_arrival == -1) && !admitted[i]){
+                if(!admitted[i] && processes[i].arrival_time > current_time && (min_arrival == -1 || processes[i].arrival_time < min_arrival)) {
                     min_arrival = processes[i].arrival_time;
                 }
             }
-            current_time = min_arrival;
+            if(min_arrival != -1){
+                printf("[%d - %d] IDLE\n", current_time, min_arrival);
+                current_time = min_arrival; // Jump to the next process arrival time
+                continue;
+            }
         }
+        if(queues[0].count == 0 && queues[1].count == 0 && queues[2].count > 0){
+            running = mlfq_dequeue(&queues[2]);
+            level = 2; // Check Q2
+        }
+        else if (queues[0].count == 0){
+            running = mlfq_dequeue(&queues[1]);
+            level = 1; // Check Q1
+        }
+        else if (queues[0].count != 0){
+            // check Q0
+            running = mlfq_dequeue(&queues[0]);
+            level = 0;
+        }
+        int execution_time = (processes[running].remaining_time < remaining_quantum[running]) ? processes[running].remaining_time : remaining_quantum[running];
+        if (level > 0) {
+            for (int i = 0; i < n; i++) {
+                if (!admitted[i] &&
+                    processes[i].arrival_time > current_time &&
+                    processes[i].arrival_time < current_time + execution_time) {
+
+                    execution_time =
+                        processes[i].arrival_time - current_time;
+                }
+            }
+        }
+        if (processes[running].response_time == -1) {
+            processes[running].response_time =
+            current_time - processes[running].arrival_time;
+        }
+        int start_time = current_time;
+        current_time += execution_time;
+        processes[running].remaining_time -= execution_time;
+        remaining_quantum[running] -= execution_time;
+
+        if(processes[running].remaining_time == 0){        
+            completed++;
+            processes[running].completion_time = current_time;
+            processes[running].turnaround_time = processes[running].completion_time - processes[running].arrival_time;
+            processes[running].waiting_time = processes[running].turnaround_time - processes[running].burst_time;
+        }
+        else if(remaining_quantum[running]==0){
+            if(level < 2){
+                mlfq_enqueue(&queues[level + 1], running); // Move to the next lower priority queue
+                queue_level[running] = level + 1; // Update the queue level for the process
+            }
+            else{
+                mlfq_enqueue(&queues[level], running); // Stay in the same queue if already in Q2
+            }
+            remaining_quantum[running] = quantums[queue_level[running]]; // Reset remaining quantum for the process
+        }
+        else{
+            mlfq_enqueue_front(&queues[level], running); // Re-enqueue the process at the front of the same queue
+        //     current_time += quantums[level];
+        //     if(level < 2){
+        //         mlfq_enqueue(&queues[level + 1], running); // Move to the next lower priority queue
+        //         queue_level[running] = level + 1; // Update the queue level for the process
+        //     }
+        //     else{
+        //         mlfq_enqueue(&queues[level], running); // Stay in the same queue if already in Q2
+        //     }
+        //     remaining_quantum[running] = quantums[queue_level[running]]; // Reset remaining quantum for the process
+        //     processes[running].remaining_time -= execution_time; // Decrease remaining time by the execution time
+        //     remaining_quantum[running] -= execution_time; // Decrease remaining quantum by the execution time
+        // }
+        }
+        printf("[%d - %d] P%d (Q%d)\n",
+        start_time,
+        current_time,
+        processes[running].pid,
+        level);
     }
 }
