@@ -7,7 +7,7 @@
 #include "scheduler.h"
 
 /*
- * Reads processes.txt, checks the data, then runs one scheduler.
+ * Reads processes.txt, asks for the Round Robin quantum, and runs all four schedulers.
  *
  * File layout:
  *   first line:  how many processes (1 to 100)
@@ -21,6 +21,7 @@
  *   4 5 1
  */
 int main(){
+    // Open the input file so we can read the process list.
     FILE *file = fopen("processes.txt", "r");
 
     if(file == NULL){
@@ -29,6 +30,7 @@ int main(){
     }
     printf("File Opened Successfully.\n");
 
+    // Read the first line to see how many processes to expect.
     int count = 0;
     int result; 
     result = fscanf(file, "%d", &count);
@@ -47,6 +49,7 @@ int main(){
     
     /* Zero-fill so metric fields start at 0 before a scheduler writes them. */
     Process processes[100] = {0};
+    // Read each process's ID, arrival time, and burst time, then check the values.
     for (int i = 0; i < count; i++){
         result = fscanf(file, "%d %d %d", 
             &processes[i].pid, 
@@ -80,6 +83,7 @@ int main(){
                 return 1;
             }
         }
+        // Start each process with its full burst still left to run.
         processes[i].remaining_time = processes[i].burst_time;
     }
     /* Anything left in the file that is not whitespace is a format error. */
@@ -92,6 +96,7 @@ int main(){
         }
     }
 
+    // Show the process list we loaded before running the schedulers.
     printf("Number of Processes: %d\n", count);
     printf("Process Data:\n");
     for(int i = 0; i < count; i++){
@@ -105,6 +110,7 @@ int main(){
     printf("File Closed Successfully.\n");
 
 
+    // Ask how much CPU time each Round Robin turn can use.
     char quantum_input[128];
     printf("Enter a positive integer time quantum: ");
     fflush(stdout);
@@ -115,6 +121,7 @@ int main(){
         return 1;
     }
 
+    // Convert the input to one positive whole number and check for extra text.
     char *end;
     errno = 0;
     long quantum = strtol(quantum_input, &end, 10);
@@ -134,6 +141,7 @@ int main(){
         return 1;
     }
 
+    // Run all four schedulers in order. Only Round Robin uses the entered quantum.
     printf("\n===== SPN =====\n");
     spn(processes, count);
 

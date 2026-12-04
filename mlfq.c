@@ -3,6 +3,7 @@
 #include "scheduler.h"
 #define QUEUE_SIZE 100
 
+// Set up one ready queue. It holds process indexes and tracks both ends of the line.
 typedef struct {
     int items[QUEUE_SIZE];
     int front;
@@ -10,6 +11,7 @@ typedef struct {
     int count;
 } MLFQQueue;
 
+// Add a process to the back of the line.
 void mlfq_enqueue(MLFQQueue *q, int value){
     if(q->count < QUEUE_SIZE){
         q->items[q->rear] = value; 
@@ -18,6 +20,7 @@ void mlfq_enqueue(MLFQQueue *q, int value){
     }
 }
 
+// Take the next process from the front of the line.
 int mlfq_dequeue(MLFQQueue *q){
     if(q->count > 0){
         int value = q->items[q->front];
@@ -28,6 +31,7 @@ int mlfq_dequeue(MLFQQueue *q){
     return -1; // Queue is empty
 }
 
+// Put an interrupted process back at the front of its queue so it can resume later.
 void mlfq_enqueue_front(MLFQQueue *q, int value){
     if(q->count < QUEUE_SIZE){
         q->front = (q->front - 1 + QUEUE_SIZE) % QUEUE_SIZE;
@@ -36,6 +40,7 @@ void mlfq_enqueue_front(MLFQQueue *q, int value){
     }
 }
 
+// Save who ran, which queue they ran in, and when the interval started and ended.
 typedef struct {
     int pid;
     int level;
@@ -43,6 +48,7 @@ typedef struct {
     int end_time;
 } MLFQInterval;
 
+// Print one Gantt chart interval with its queue level, or show IDLE.
 static void print_mlfq_interval(MLFQInterval interval){
     if(interval.start_time == interval.end_time){
         return;
@@ -62,6 +68,7 @@ static void record_mlfq_interval(MLFQInterval *last, MLFQInterval next){
         last->end_time = next.end_time;
     }
     else{
+        // Show the old interval before saving the new one.
         print_mlfq_interval(*last);
         *last = next;
     }
@@ -73,7 +80,7 @@ void mlfq(Process processes[], int n){
     int completed = 0;
     int admitted[100] = {0};
     int queue_level[100]; // Assuming a maximum of 100 processes
-    int quantums[3] = {2, 4, 8}; // Time quantums for each queue
+    int quantums[3] = {2, 4, 8}; // Q0 gets 2 units, Q1 gets 4, and Q2 gets 8.
     int remaining_quantum[100] = {0};
     double total_waiting = 0;
     double total_turnaround = 0;
@@ -93,6 +100,7 @@ void mlfq(Process processes[], int n){
         int running = -1;
         int level = -1;
 
+        // Put new arrivals in Q0 in arrival order. Use the smaller PID to break ties.
         while (1) {
             int selected = -1;
             for(int i = 0; i < n; i++){
@@ -112,7 +120,7 @@ void mlfq(Process processes[], int n){
                 break;
             }
         }
-        //current_time++; // Increment time to simulate the passage of time
+        // If all three queues are empty, record idle time until the next arrival.
         if(queues[0].count == 0 && queues[1].count == 0 && queues[2].count == 0){
             int min_arrival = -1;
             for (int i = 0; i < n; i++){
@@ -127,6 +135,7 @@ void mlfq(Process processes[], int n){
                 continue;
             }
         }
+        // Pick from the highest-priority queue that has a process waiting.
         if(queues[0].count == 0 && queues[1].count == 0 && queues[2].count > 0){
             running = mlfq_dequeue(&queues[2]);
             level = 2; // Check Q2
@@ -144,7 +153,9 @@ void mlfq(Process processes[], int n){
             printf("Error: No valid process selected.\n");
             return;
         }
+        // Run until the process finishes or uses up the time left in its turn.
         int execution_time = (processes[running].remaining_time < remaining_quantum[running]) ? processes[running].remaining_time : remaining_quantum[running];
+        // Cut a lower-priority turn short if a new process enters Q0.
         if (level > 0) {
             for (int i = 0; i < n; i++) {
                 if (!admitted[i] &&
@@ -160,6 +171,7 @@ void mlfq(Process processes[], int n){
             processes[running].response_time =
             current_time - processes[running].arrival_time;
         }
+        // Advance the clock, subtract the work done, and record where the process ran.
         int start_time = current_time;
         current_time += execution_time;
         processes[running].remaining_time -= execution_time;
@@ -167,12 +179,14 @@ void mlfq(Process processes[], int n){
         record_mlfq_interval(&last_interval,
             (MLFQInterval){processes[running].pid, level, start_time, current_time});
 
+        // Record the finish if the process has no work left.
         if(processes[running].remaining_time == 0){        
             completed++;
             processes[running].completion_time = current_time;
             processes[running].turnaround_time = processes[running].completion_time - processes[running].arrival_time;
             processes[running].waiting_time = processes[running].turnaround_time - processes[running].burst_time;
         }
+        // Move unfinished work down a queue after a full turn. Q2 stays at Q2.
         else if(remaining_quantum[running]==0){
             if(level < 2){
                 mlfq_enqueue(&queues[level + 1], running); // Move to the next lower priority queue
@@ -190,9 +204,11 @@ void mlfq(Process processes[], int n){
             remaining_quantum[running] = quantums[queue_level[running]]; // Reset remaining quantum for the process
         }
         else{
-            mlfq_enqueue_front(&queues[level], running); // Re-enqueue the process at the front of the same queue
+            // An interrupted process keeps its unused time and returns to the front.
+            mlfq_enqueue_front(&queues[level], running);
         }
     }
+    // Print the last chart interval and add up the times for the averages.
     print_mlfq_interval(last_interval);
     for(int i = 0; i < n; i++){
         total_waiting += processes[i].waiting_time;
