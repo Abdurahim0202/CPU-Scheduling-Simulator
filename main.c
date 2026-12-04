@@ -1,7 +1,25 @@
 #include <stdio.h>
 #include <ctype.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
 #include "scheduler.h"
 
+/*
+ * Reads processes.txt, checks the data, then runs one scheduler.
+ *
+ * File layout:
+ *   first line:  how many processes (1 to 100)
+ *   each later line:  pid  arrival_time  burst_time
+ *
+ * Example (see processes.txt):
+ *   4
+ *   1 0 12
+ *   2 2 7
+ *   3 4 3
+ *   4 5 1
+ */
 int main(){
     FILE *file = fopen("processes.txt", "r");
 
@@ -27,6 +45,7 @@ int main(){
         return 1;
     }
     
+    /* Zero-fill so metric fields start at 0 before a scheduler writes them. */
     Process processes[100] = {0};
     for (int i = 0; i < count; i++){
         result = fscanf(file, "%d %d %d", 
@@ -53,6 +72,7 @@ int main(){
             fclose(file);
             return 1;
         }
+        /* PIDs must be unique so the Gantt chart and tie-breaks stay unambiguous. */
         for(int j = 0; j < i; j++){
             if(processes[i].pid == processes[j].pid){
                 printf("Duplicate PID found for process %d. PID must be unique.\n", i + 1);
@@ -62,6 +82,7 @@ int main(){
         }
         processes[i].remaining_time = processes[i].burst_time;
     }
+    /* Anything left in the file that is not whitespace is a format error. */
     int ch;
     while ((ch = fgetc(file)) != EOF) {
         if (!isspace(ch)) {
@@ -83,9 +104,47 @@ int main(){
     fclose(file);
     printf("File Closed Successfully.\n");
 
+
+    char quantum_input[128];
+    printf("Enter a positive integer time quantum: ");
+    fflush(stdout);
+
+    if (fgets(quantum_input, sizeof quantum_input, stdin) == NULL ||
+        (strchr(quantum_input, '\n') == NULL && !feof(stdin))) {
+        printf("Invalid quantum. Enter a positive integer.\n");
+        return 1;
+    }
+
+    char *end;
+    errno = 0;
+    long quantum = strtol(quantum_input, &end, 10);
+
+    if (end == quantum_input || errno == ERANGE ||
+        quantum <= 0 || quantum > INT_MAX) {
+        printf("Invalid quantum. Enter a positive integer.\n");
+        return 1;
+    }
+
+    while (isspace((unsigned char)*end)) {
+        end++;
+    }
+
+    if (*end != '\0') {
+        printf("Invalid quantum. Enter a positive integer.\n");
+        return 1;
+    }
+
+    printf("\n===== SPN =====\n");
     spn(processes, count);
-    srt(processes, count); 
-    //round_robin(processes, count, 2);
+
+    printf("\n===== SRT =====\n");
+    srt(processes, count);
+
+    printf("\n===== Round Robin =====\n");
+    round_robin(processes, count, (int)quantum);
+
+    printf("\n===== MLFQ =====\n");
     mlfq(processes, count);
+
     return 0;
 }

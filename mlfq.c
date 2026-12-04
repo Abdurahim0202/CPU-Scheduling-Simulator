@@ -36,6 +36,37 @@ void mlfq_enqueue_front(MLFQQueue *q, int value){
     }
 }
 
+typedef struct {
+    int pid;
+    int level;
+    int start_time;
+    int end_time;
+} MLFQInterval;
+
+static void print_mlfq_interval(MLFQInterval interval){
+    if(interval.start_time == interval.end_time){
+        return;
+    }
+    if(interval.pid == -1){
+        printf("[%d - %d] IDLE\n", interval.start_time, interval.end_time);
+    }
+    else{
+        printf("[%d - %d] P%d (Q%d)\n",
+               interval.start_time, interval.end_time, interval.pid, interval.level);
+    }
+}
+
+static void record_mlfq_interval(MLFQInterval *last, MLFQInterval next){
+    // Extend the last interval if the same process is still running in the same queue.
+    if(last->end_time == next.start_time && last->pid == next.pid && last->level == next.level){
+        last->end_time = next.end_time;
+    }
+    else{
+        print_mlfq_interval(*last);
+        *last = next;
+    }
+}
+
 void mlfq(Process processes[], int n){
     MLFQQueue queues[3] = {0}; // Three queues for MLFQ
     int current_time = 0;
@@ -56,6 +87,7 @@ void mlfq(Process processes[], int n){
         processes[i].response_time = -1;
         queue_level[i] = 0; // Initialize queue level for each process
     }
+    MLFQInterval last_interval = {0};
     printf("\nMLFQ Gantt Chart:\n");
     while(completed < n){
         int running = -1;
@@ -89,7 +121,8 @@ void mlfq(Process processes[], int n){
                 }
             }
             if(min_arrival != -1){
-                printf("[%d - %d] IDLE\n", current_time, min_arrival);
+                record_mlfq_interval(&last_interval,
+                    (MLFQInterval){-1, -1, current_time, min_arrival});
                 current_time = min_arrival; // Jump to the next process arrival time
                 continue;
             }
@@ -131,6 +164,8 @@ void mlfq(Process processes[], int n){
         current_time += execution_time;
         processes[running].remaining_time -= execution_time;
         remaining_quantum[running] -= execution_time;
+        record_mlfq_interval(&last_interval,
+            (MLFQInterval){processes[running].pid, level, start_time, current_time});
 
         if(processes[running].remaining_time == 0){        
             completed++;
@@ -142,6 +177,12 @@ void mlfq(Process processes[], int n){
             if(level < 2){
                 mlfq_enqueue(&queues[level + 1], running); // Move to the next lower priority queue
                 queue_level[running] = level + 1; // Update the queue level for the process
+
+                // The demotion ends this interval. Show it before the queue move.
+                print_mlfq_interval(last_interval);
+                last_interval.start_time = last_interval.end_time;
+                printf("Time %d: P%d moved from Q%d to Q%d\n",
+                       current_time, processes[running].pid, level, level + 1);
             }
             else{
                 mlfq_enqueue(&queues[level], running); // Stay in the same queue if already in Q2
@@ -151,12 +192,8 @@ void mlfq(Process processes[], int n){
         else{
             mlfq_enqueue_front(&queues[level], running); // Re-enqueue the process at the front of the same queue
         }
-        printf("[%d - %d] P%d (Q%d)\n",
-        start_time,
-        current_time,
-        processes[running].pid,
-        level);
     }
+    print_mlfq_interval(last_interval);
     for(int i = 0; i < n; i++){
         total_waiting += processes[i].waiting_time;
         total_turnaround += processes[i].turnaround_time;
