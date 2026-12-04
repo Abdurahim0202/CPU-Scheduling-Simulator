@@ -38,7 +38,7 @@ typedef struct {
  * If nobody is ready, time jumps forward and that gap is recorded
  * as IDLE on the Gantt chart.
  */
-void spn(Process processes[], int n) {
+SchedulerStats spn(Process processes[], int n) {
     int current_time = 0;
     int completed = 0;
     int selected = -1; 
@@ -135,6 +135,10 @@ void spn(Process processes[], int n) {
     double cpu_utilization = (total_busy_time / current_time) * 100.0;
     printf("SPN CPU Utilization = %.2f%%\n", cpu_utilization);
 
+    // Calculate how many processes finished per time unit.
+    double throughput = (double)completed / current_time;
+    printf("SPN Throughput = %.4f processes per time unit\n", throughput);
+
     printf("\n");
 
     printf("\nSPN Gantt Chart:\n");
@@ -157,6 +161,14 @@ void spn(Process processes[], int n) {
     }
 
     printf("%d\n", execution_end[execution_count-1]);
+
+    return (SchedulerStats){
+        .average_waiting_time = average_waiting_time,
+        .average_turnaround_time = average_turnaround_time,
+        .average_response_time = average_response_time,
+        .cpu_utilization = cpu_utilization,
+        .throughput = throughput
+    };
 }
 
 
@@ -177,7 +189,7 @@ void spn(Process processes[], int n) {
  * selected == -1 means the CPU was idle for that time unit.
  * Consecutive units of the same process are merged into one Gantt slice.
  */
-void srt(Process processes[], int n) {
+SchedulerStats srt(Process processes[], int n) {
     int current_time = 0;
     int completed = 0;
     int selected = -1;
@@ -271,6 +283,10 @@ void srt(Process processes[], int n) {
     double cpu_utilization = (total_busy_time / current_time) * 100.0;
     printf("SRT CPU Utilization = %.2f%%\n", cpu_utilization);
 
+    // Calculate how many processes finished per time unit.
+    double throughput = (double)completed / current_time;
+    printf("SRT Throughput = %.4f processes per time unit\n", throughput);
+
     // Print who ran on the top row and the time boundaries below.
     for (int i = 0; i < execution_count; i++) {
         if (execution_order[i] == -1) {
@@ -288,6 +304,14 @@ void srt(Process processes[], int n) {
     }
 
     printf("%d\n", execution_end[execution_count-1]);
+
+    return (SchedulerStats){
+        .average_waiting_time = average_waiting_time,
+        .average_turnaround_time = average_turnaround_time,
+        .average_response_time = average_response_time,
+        .cpu_utilization = cpu_utilization,
+        .throughput = throughput
+    };
 }
 
 /* Add a process index at the rear. Does nothing if the queue already holds QUEUE_SIZE items. */
@@ -361,7 +385,7 @@ typedef struct {
 // Declare the chart helper here so Round Robin can call it before its definition below.
 static void record_rr_interval(RrChart *chart, int pid, int start_time);
 
-void round_robin(Process processes[], int n, int quantum){
+SchedulerStats round_robin(Process processes[], int n, int quantum){
     Queue ready_queue;
     RrChart chart = {0};
     int completed = 0;
@@ -490,6 +514,14 @@ void round_robin(Process processes[], int n, int quantum){
         printf("%d\n", current_time);
     }
     free(chart.intervals);
+
+    return (SchedulerStats){
+        .average_waiting_time = average_waiting_time,
+        .average_turnaround_time = average_turnaround_time,
+        .average_response_time = average_response_time,
+        .cpu_utilization = cpu_utilization,
+        .throughput = throughput
+    };
 }
 
 // Record a new start time when the CPU switches processes or goes idle.

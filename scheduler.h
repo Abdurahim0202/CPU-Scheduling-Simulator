@@ -28,17 +28,26 @@ typedef struct {
     int response_time;
 } Process;
 
+/* Overall results from one scheduler run. */
+typedef struct {
+    double average_waiting_time;
+    double average_turnaround_time;
+    double average_response_time;
+    double cpu_utilization;
+    double throughput;
+} SchedulerStats;
+
 /* Shortest Process Next: non-preemptive. Once a process starts, it runs to completion. */
-void spn(Process processes[], int n);
+SchedulerStats spn(Process processes[], int n);
 
 /* Shortest Remaining Time: preemptive. Re-picks the shortest job every time unit. */
-void srt(Process processes[], int n);
+SchedulerStats srt(Process processes[], int n);
 
 /* Round robin: each process runs for at most `quantum` time units, then yields. */
 
-void round_robin(Process processes[], int n, int quantum);
+SchedulerStats round_robin(Process processes[], int n, int quantum);
 
 /* Multilevel Feedback Queue: three priority levels with different time quantums. */
-void mlfq(Process processes[], int n);
+SchedulerStats mlfq(Process processes[], int n);
 
 #endif

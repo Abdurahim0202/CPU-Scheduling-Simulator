@@ -1,13 +1,59 @@
 #include <stdio.h>
 #include <ctype.h>
 #include <errno.h>
-#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include "scheduler.h"
 
+#define MAX_QUANTUM 5
+
+// Return -1 at end of input, 0 for an invalid line, or the entered number.
+static int read_number(const char *prompt, int maximum){
+    char input[128];
+    printf("%s", prompt);
+    fflush(stdout);
+
+    if(fgets(input, sizeof input, stdin) == NULL){
+        return -1;
+    }
+    if(strchr(input, '\n') == NULL && !feof(stdin)){
+        // Discard the rest of a long line before asking again.
+        int ch;
+        while ((ch = getchar()) != '\n' && ch != EOF) {
+        }
+        return 0;
+    }
+
+    // Convert the input to one positive whole number and check for extra text.
+    char *end;
+    errno = 0;
+    long number = strtol(input, &end, 10);
+    if(end == input || errno == ERANGE || number < 1 || number > maximum){
+        return 0;
+    }
+    while (isspace((unsigned char)*end)) {
+        end++;
+    }
+    if(*end != '\0'){
+        return 0;
+    }
+    return (int)number;
+}
+
+// Ask how much CPU time each Round Robin turn can use.
+static int prompt_quantum(void){
+    int quantum;
+    do {
+        quantum = read_number("  Enter the Round Robin time quantum (1-5): ", MAX_QUANTUM);
+        if(quantum == 0){
+            printf("Invalid quantum. Please enter a number between 1 and %d.\n", MAX_QUANTUM);
+        }
+    } while (quantum == 0);
+    return quantum;
+}
+
 /*
- * Reads processes.txt, asks for the Round Robin quantum, and runs all four schedulers.
+ * Reads processes.txt and runs the schedulers selected from the menu.
  *
  * File layout:
  *   first line:  how many processes (1 to 100)
@@ -33,7 +79,6 @@ int main(){
     // Read the first line to see how many processes to expect.
     int count = 0;
     int result; 
-    int quantum = 0; // Initialize quantum to 0
     result = fscanf(file, "%d", &count);
 
     if(result != 1){
@@ -121,13 +166,15 @@ int main(){
     printf("  4. MLFQ (Multi-Level Feedback Queue)\n");
     printf("  5. Run all algorithms\n");
     printf("  6. Exit\n\n");
-    int choice;
     printf("--------------------------------------------\n");
     while(1){
-        printf("  Enter your choice (1-6): ");
-        if (scanf("%d", &choice) != 1 || choice < 1 || choice > 6) {
+        int choice = read_number("  Enter your choice (1-6): ", 6);
+        if(choice == -1){
+            break;
+        }
+        if(choice == 0){
             printf("Invalid choice. Please enter a number between 1 and 6.\n");
-            return 1;
+            continue;
         }
         else if(choice == 1){
             printf("\n\n===== SPN =====\n");
@@ -138,49 +185,26 @@ int main(){
             srt(processes, count);
         }
         else if(choice == 3){
-            // Ask how much CPU time each Round Robin turn can use.
-            char quantum_input[128];
-            printf("\n  Enter a positive integer time quantum: ");
-            fflush(stdout);
-
-            if (fgets(quantum_input, sizeof quantum_input, stdin) == NULL ||
-                (strchr(quantum_input, '\n') == NULL && !feof(stdin))) {
-                printf("Invalid quantum. Enter a positive integer.\n");
-                return 1;
+            int quantum = prompt_quantum();
+            if(quantum == -1){
+                break;
             }
-
-            // Convert the input to one positive whole number and check for extra text.
-            char *end;
-            errno = 0;
-            long quantum = strtol(quantum_input, &end, 10);
-
-            if (end == quantum_input || errno == ERANGE ||
-                quantum <= 0 || quantum > 5) {
-                printf("Invalid quantum. Enter a positive integer.\n");
-                return 1;
-            }
-
-            while (isspace((unsigned char)*end)) {
-                end++;
-            }
-
-            if (*end != '\0') {
-                printf("Invalid quantum. Enter a positive integer.\n");
-                return 1;
-            }
-            quantum = (int)quantum; // Store the valid quantum for Round Robin
             printf("\n\n===== Round Robin =====\n");
-            round_robin(processes, count, (int)quantum);
+            round_robin(processes, count, quantum);
         }
         else if(choice == 4){
             printf("\n\n===== MLFQ =====\n");
             mlfq(processes, count);
         }
         else if(choice == 5){
+            int quantum = prompt_quantum();
+            if(quantum == -1){
+                break;
+            }
             printf("\n\n===== Running All Algorithms =====\n");
             spn(processes, count);
             srt(processes, count);
-            round_robin(processes, count, (int)quantum);
+            round_robin(processes, count, quantum);
             mlfq(processes, count);
         }
         else if(choice == 6){
