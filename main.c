@@ -1,5 +1,9 @@
 #include <stdio.h>
 #include <ctype.h>
+#include <errno.h>
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
 #include "scheduler.h"
 
 /*
@@ -100,10 +104,32 @@ int main(){
     fclose(file);
     printf("File Closed Successfully.\n");
 
-    /* Uncomment the scheduler you want to run. Only one should be active. */
-    //spn(processes, count);
-    //srt(processes, count); 
-    round_robin(processes, count, 2);
+    char quantum_input[128];
+    printf("Enter a positive integer time quantum: ");
+    fflush(stdout);
+    if (fgets(quantum_input, sizeof quantum_input, stdin) == NULL ||
+        (strchr(quantum_input, '\n') == NULL && !feof(stdin))) {
+        printf("Invalid quantum. Enter a positive integer.\n");
+        return 1;
+    }
+
+    // Read one integer and allow only whitespace after it.
+    char *end;
+    errno = 0;
+    long quantum = strtol(quantum_input, &end, 10);
+    if (end == quantum_input || errno == ERANGE || quantum <= 0 || quantum > INT_MAX) {
+        printf("Invalid quantum. Enter a positive integer.\n");
+        return 1;
+    }
+    while (isspace((unsigned char)*end)) {
+        end++;
+    }
+    if (*end != '\0') {
+        printf("Invalid quantum. Enter a positive integer.\n");
+        return 1;
+    }
+
+    round_robin(processes, count, (int)quantum);
 
     return 0;
 }
