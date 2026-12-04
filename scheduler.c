@@ -412,8 +412,15 @@ void round_robin(Process processes[], int n, int quantum){
             }
         }
 
-    // Total wait, TAT, response times, busy time
+    // Print each process's results and add its times to the totals.
+    printf("\nRound Robin Process Statistics:\n");
+    printf("%-12s %10s %10s %10s %10s %10s %10s\n",
+           "PID", "AT", "BT", "CT", "TAT", "WT", "RespT");
     for (int i = 0; i < n; i++) {
+        printf("P%-11d %10d %10d %10d %10d %10d %10d\n",
+               processes[i].pid, processes[i].arrival_time, processes[i].burst_time,
+               processes[i].completion_time, processes[i].turnaround_time,
+               processes[i].waiting_time, processes[i].response_time);
         total_response_time += processes[i].response_time;
         total_turnaround_time += processes[i].turnaround_time;
         total_waiting_time += processes[i].waiting_time;
@@ -436,7 +443,7 @@ void round_robin(Process processes[], int n, int quantum){
     printf("Round Robin Throughput = %.4f processes per time unit\n", throughput);
     printf("Round Robin CPU Utilization = %.2f%%\n", cpu_utilization);
 
-    // Top row shows which process ran in each interval.
+    // Print the Round Robin Gantt chart with processes above their time boundaries.
     printf("\nRound Robin Gantt Chart (quantum = %d):\n", quantum);
     if (chart.failed) {
         printf("Unable to store the Gantt chart.\n");
@@ -460,6 +467,7 @@ void round_robin(Process processes[], int n, int quantum){
     free(chart.intervals);
 }
 
+// Record a new start time when the CPU switches processes or goes idle.
 static void record_rr_interval(RrChart *chart, int pid, int start_time){
     // The previous interval continues if the CPU is doing the same thing.
     if (chart->failed ||
