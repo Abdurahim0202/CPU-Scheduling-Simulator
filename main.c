@@ -83,8 +83,8 @@ int main(){
     fclose(file);
     printf("File Closed Successfully.\n");
 
-    //spn(processes, count);
-    //srt(processes, count); 
+    spn(processes, count);
+    srt(processes, count); 
     //round_robin(processes, count, 2);
     mlfq(processes, count);
     return 0;

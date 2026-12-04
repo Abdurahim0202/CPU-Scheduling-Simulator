@@ -44,12 +44,19 @@ void mlfq(Process processes[], int n){
     int queue_level[100]; // Assuming a maximum of 100 processes
     int quantums[3] = {2, 4, 8}; // Time quantums for each queue
     int remaining_quantum[100] = {0};
+    double total_waiting = 0;
+    double total_turnaround = 0;
+    double total_response = 0;
+    if (n <= 0 || n > QUEUE_SIZE) {
+        printf("Error: Invalid number of processes.\n");
+        return;
+    }
     for(int i = 0; i < n; i++){
         processes[i].remaining_time = processes[i].burst_time; 
         processes[i].response_time = -1;
         queue_level[i] = 0; // Initialize queue level for each process
     }
-
+    printf("\nMLFQ Gantt Chart:\n");
     while(completed < n){
         int running = -1;
         int level = -1;
@@ -91,7 +98,7 @@ void mlfq(Process processes[], int n){
             running = mlfq_dequeue(&queues[2]);
             level = 2; // Check Q2
         }
-        else if (queues[0].count == 0){
+        else if (queues[0].count == 0 && queues[1].count > 0){
             running = mlfq_dequeue(&queues[1]);
             level = 1; // Check Q1
         }
@@ -99,6 +106,10 @@ void mlfq(Process processes[], int n){
             // check Q0
             running = mlfq_dequeue(&queues[0]);
             level = 0;
+        }
+        if (running < 0 || running >= n) {
+            printf("Error: No valid process selected.\n");
+            return;
         }
         int execution_time = (processes[running].remaining_time < remaining_quantum[running]) ? processes[running].remaining_time : remaining_quantum[running];
         if (level > 0) {
@@ -139,18 +150,6 @@ void mlfq(Process processes[], int n){
         }
         else{
             mlfq_enqueue_front(&queues[level], running); // Re-enqueue the process at the front of the same queue
-        //     current_time += quantums[level];
-        //     if(level < 2){
-        //         mlfq_enqueue(&queues[level + 1], running); // Move to the next lower priority queue
-        //         queue_level[running] = level + 1; // Update the queue level for the process
-        //     }
-        //     else{
-        //         mlfq_enqueue(&queues[level], running); // Stay in the same queue if already in Q2
-        //     }
-        //     remaining_quantum[running] = quantums[queue_level[running]]; // Reset remaining quantum for the process
-        //     processes[running].remaining_time -= execution_time; // Decrease remaining time by the execution time
-        //     remaining_quantum[running] -= execution_time; // Decrease remaining quantum by the execution time
-        // }
         }
         printf("[%d - %d] P%d (Q%d)\n",
         start_time,
@@ -158,4 +157,12 @@ void mlfq(Process processes[], int n){
         processes[running].pid,
         level);
     }
+    for(int i = 0; i < n; i++){
+        total_waiting += processes[i].waiting_time;
+        total_turnaround += processes[i].turnaround_time;
+        total_response += processes[i].response_time;
+    }
+    printf("Average Waiting Time: %.2f\n", total_waiting / n);
+    printf("Average Turnaround Time: %.2f\n", total_turnaround / n);
+    printf("Average Response Time: %.2f\n", total_response / n);
 }
