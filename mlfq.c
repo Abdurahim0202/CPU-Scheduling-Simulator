@@ -85,6 +85,7 @@ void mlfq(Process processes[], int n){
     double total_waiting = 0;
     double total_turnaround = 0;
     double total_response = 0;
+    double total_busy_time = 0;
     if (n <= 0 || n > QUEUE_SIZE) {
         printf("Error: Invalid number of processes.\n");
         return;
@@ -214,8 +215,13 @@ void mlfq(Process processes[], int n){
         total_waiting += processes[i].waiting_time;
         total_turnaround += processes[i].turnaround_time;
         total_response += processes[i].response_time;
+        total_busy_time += processes[i].burst_time;
     }
     printf("Average Waiting Time: %.2f\n", total_waiting / n);
     printf("Average Turnaround Time: %.2f\n", total_turnaround / n);
     printf("Average Response Time: %.2f\n", total_response / n);
+
+    // Calculate how much of the total time the CPU was busy.
+    double cpu_utilization = (total_busy_time / current_time) * 100.0;
+    printf("MLFQ CPU Utilization = %.2f%%\n", cpu_utilization);
 }
