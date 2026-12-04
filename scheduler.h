@@ -35,6 +35,10 @@ void spn(Process processes[], int n);
 void srt(Process processes[], int n);
 
 /* Round robin: each process runs for at most `quantum` time units, then yields. */
+
 void round_robin(Process processes[], int n, int quantum);
+
+/* Multilevel Feedback Queue: three priority levels with different time quantums. */
+void mlfq(Process processes[], int n);
 
 #endif

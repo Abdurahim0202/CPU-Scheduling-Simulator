@@ -104,32 +104,47 @@ int main(){
     fclose(file);
     printf("File Closed Successfully.\n");
 
+
     char quantum_input[128];
     printf("Enter a positive integer time quantum: ");
     fflush(stdout);
+
     if (fgets(quantum_input, sizeof quantum_input, stdin) == NULL ||
         (strchr(quantum_input, '\n') == NULL && !feof(stdin))) {
         printf("Invalid quantum. Enter a positive integer.\n");
         return 1;
     }
 
-    // Read one integer and allow only whitespace after it.
     char *end;
     errno = 0;
     long quantum = strtol(quantum_input, &end, 10);
-    if (end == quantum_input || errno == ERANGE || quantum <= 0 || quantum > INT_MAX) {
+
+    if (end == quantum_input || errno == ERANGE ||
+        quantum <= 0 || quantum > INT_MAX) {
         printf("Invalid quantum. Enter a positive integer.\n");
         return 1;
     }
+
     while (isspace((unsigned char)*end)) {
         end++;
     }
+
     if (*end != '\0') {
         printf("Invalid quantum. Enter a positive integer.\n");
         return 1;
     }
 
+    printf("\n===== SPN =====\n");
+    spn(processes, count);
+
+    printf("\n===== SRT =====\n");
+    srt(processes, count);
+
+    printf("\n===== Round Robin =====\n");
     round_robin(processes, count, (int)quantum);
+
+    printf("\n===== MLFQ =====\n");
+    mlfq(processes, count);
 
     return 0;
 }
