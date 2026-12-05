@@ -23,6 +23,14 @@ typedef struct {
     int count;
 } Queue;
 
+// One chart entry saves who ran and when that interval started.
+typedef struct {
+    int pid; // -1 means IDLE.
+    int start_time;
+} GanttInterval;
+
+static void print_gantt_chart(const GanttInterval intervals[], size_t count, int current_time);
+
 /*
  * SPN (Shortest Process Next), also called non-preemptive SJF.
  *
@@ -43,10 +51,7 @@ SchedulerStats spn(Process processes[], int n) {
     int completed = 0;
     int selected = -1; 
     int finished[100] = {0}; // 1 once that process has run to completion
-    /* Each Gantt slice: which process ran (or -1 for idle), and when. */
-    int execution_order[201];
-    int execution_start[201];
-    int execution_end[201];
+    GanttInterval intervals[201];
     int execution_count = 0;
     double total_turnaround_time = 0;
     double total_waiting_time = 0;
@@ -85,9 +90,7 @@ SchedulerStats spn(Process processes[], int n) {
 
             } while (process_arrived == 0);
 
-            execution_order[execution_count] = -1;
-            execution_start[execution_count] = idle_start;
-            execution_end[execution_count] = current_time;
+            intervals[execution_count] = (GanttInterval){-1, idle_start};
             execution_count++;
 
             continue;
@@ -95,10 +98,8 @@ SchedulerStats spn(Process processes[], int n) {
         else{
             // Run the whole burst, then record the process's finish and waiting times.
             int start_time = current_time;
-            execution_order[execution_count] = selected;
-            execution_start[execution_count] = start_time;
+            intervals[execution_count] = (GanttInterval){processes[selected].pid, start_time};
             current_time += processes[selected].burst_time;
-            execution_end[execution_count] = current_time;
             execution_count++;
             completed++;
             finished[selected] = 1;
@@ -139,28 +140,8 @@ SchedulerStats spn(Process processes[], int n) {
     double throughput = (double)completed / current_time;
     printf("SPN Throughput = %.4f processes per time unit\n", throughput);
 
-    printf("\n");
-
     printf("\nSPN Gantt Chart:\n");
-
-    /* Top row is the process (or IDLE) for each slice. */
-    for (int i = 0; i < execution_count; i++) {
-        if (execution_order[i] == -1) {
-            printf("| IDLE ");
-        }
-        else {
-            printf("| P%d ", processes[execution_order[i]].pid);
-        }
-    }
-
-    printf("|\n");
-
-    /* Bottom row is the start time of each slice, then the final end time. */
-    for (int i = 0; i < execution_count; i++) {
-        printf("%d     ", execution_start[i]);
-    }
-
-    printf("%d\n", execution_end[execution_count-1]);
+    print_gantt_chart(intervals, execution_count, current_time);
 
     return (SchedulerStats){
         .average_waiting_time = average_waiting_time,
@@ -194,9 +175,7 @@ SchedulerStats srt(Process processes[], int n) {
     int completed = 0;
     int selected = -1;
     int previous = -1;
-    int execution_order[300];
-    int execution_start[300];
-    int execution_end[300];
+    GanttInterval intervals[300];
     int execution_count = 0;
     double total_turnaround_time = 0;
     double total_waiting_time = 0;
@@ -245,15 +224,10 @@ SchedulerStats srt(Process processes[], int n) {
         }
         current_time += 1; 
 
-        /* Extend the open slice when the same process (or idle) continues. */
-        if (execution_count > 0 &&
-            execution_order[execution_count - 1] == selected) {
-            execution_end[execution_count - 1] = current_time;
-        }
-        else {
-            execution_order[execution_count] = selected;
-            execution_start[execution_count] = interval_start;
-            execution_end[execution_count] = current_time;
+        /* Start a new slice only when the running process or idle state changes. */
+        if (execution_count == 0 || selected != previous) {
+            int pid = selected == -1 ? -1 : processes[selected].pid;
+            intervals[execution_count] = (GanttInterval){pid, interval_start};
             execution_count++;
         }
 
@@ -287,23 +261,8 @@ SchedulerStats srt(Process processes[], int n) {
     double throughput = (double)completed / current_time;
     printf("SRT Throughput = %.4f processes per time unit\n", throughput);
 
-    // Print who ran on the top row and the time boundaries below.
-    for (int i = 0; i < execution_count; i++) {
-        if (execution_order[i] == -1) {
-            printf("| IDLE ");
-        }
-        else {
-            printf("| P%d ", processes[execution_order[i]].pid);
-        }
-    }
-
-    printf("|\n");
-
-    for (int i = 0; i < execution_count; i++) {
-        printf("%d     ", execution_start[i]);
-    }
-
-    printf("%d\n", execution_end[execution_count-1]);
+    printf("\nSRT Gantt Chart:\n");
+    print_gantt_chart(intervals, execution_count, current_time);
 
     return (SchedulerStats){
         .average_waiting_time = average_waiting_time,
@@ -368,15 +327,9 @@ int dequeue(Queue *q){
         }
 }
 
-// One chart entry saves who ran and when that interval started.
-typedef struct {
-    int pid; // -1 means IDLE.
-    int start_time;
-} RrInterval;
-
 // Keep track of the saved entries and how much room the chart has.
 typedef struct {
-    RrInterval *intervals;
+    GanttInterval *intervals;
     size_t count;    // How many entries we've saved.
     size_t capacity; // How many entries fit right now.
     bool failed;    // Set if the chart runs out of room and can't grow.
@@ -497,21 +450,7 @@ SchedulerStats round_robin(Process processes[], int n, int quantum){
     if (chart.failed) {
         printf("Unable to store the Gantt chart.\n");
     } else {
-        for (size_t i = 0; i < chart.count; i++) {
-            int pid = chart.intervals[i].pid;
-            if (pid == -1) {
-                printf("| %-11s", "IDLE");
-            } else {
-                printf("| P%-10d", pid);
-            }
-        }
-        printf("|\n");
-
-        // Bottom row shows the interval boundaries.
-        for (size_t i = 0; i < chart.count; i++) {
-            printf("%-13d", chart.intervals[i].start_time);
-        }
-        printf("%d\n", current_time);
+        print_gantt_chart(chart.intervals, chart.count, current_time);
     }
     free(chart.intervals);
 
@@ -524,6 +463,54 @@ SchedulerStats round_robin(Process processes[], int n, int quantum){
     };
 }
 
+// Print the chart in blocks so labels and time boundaries wrap together.
+static void print_gantt_chart(const GanttInterval intervals[], size_t count, int current_time){
+    int largest_pid = 0;
+    for (size_t i = 0; i < count; i++) {
+        if (intervals[i].pid > largest_pid) {
+            largest_pid = intervals[i].pid;
+        }
+    }
+
+    // Leave room for IDLE, the widest PID label, and the longest time.
+    int column_width = 7;
+    int pid_width = snprintf(NULL, 0, "| P%d ", largest_pid);
+    int time_width = snprintf(NULL, 0, "%d ", current_time);
+    if (pid_width > column_width) {
+        column_width = pid_width;
+    }
+    if (time_width > column_width) {
+        column_width = time_width;
+    }
+    size_t intervals_per_block = 80 / column_width - 1;
+
+    for (size_t start = 0; start < count; start += intervals_per_block) {
+        size_t end = start + intervals_per_block;
+        if (end > count) {
+            end = count;
+        }
+        for (size_t i = start; i < end; i++) {
+            int pid = intervals[i].pid;
+            if (pid == -1) {
+                printf("| %-*s", column_width - 2, "IDLE");
+            } else {
+                printf("| P%-*d", column_width - 3, pid);
+            }
+        }
+        printf("|\n");
+
+        // Repeat the boundary where one block ends and the next begins.
+        for (size_t i = start; i < end; i++) {
+            printf("%-*d", column_width, intervals[i].start_time);
+        }
+        int end_time = end < count ? intervals[end].start_time : current_time;
+        printf("%d\n", end_time);
+        if (end < count) {
+            printf("\n");
+        }
+    }
+}
+
 // Record a new start time when the CPU switches processes or goes idle.
 static void record_rr_interval(RrChart *chart, int pid, int start_time){
     // The previous interval continues if the CPU is doing the same thing.
@@ -534,12 +521,12 @@ static void record_rr_interval(RrChart *chart, int pid, int start_time){
 
     // Grow the chart when it runs out of room.
     if (chart->count == chart->capacity) {
-        if (chart->capacity > SIZE_MAX / sizeof(RrInterval) / 2) {
+        if (chart->capacity > SIZE_MAX / sizeof(GanttInterval) / 2) {
             chart->failed = true;
             return;
         }
         size_t capacity = chart->capacity == 0 ? 16 : chart->capacity * 2;
-        RrInterval *intervals = realloc(chart->intervals, capacity * sizeof(*intervals));
+        GanttInterval *intervals = realloc(chart->intervals, capacity * sizeof(*intervals));
         if (intervals == NULL) {
             chart->failed = true;
             return;
@@ -548,6 +535,6 @@ static void record_rr_interval(RrChart *chart, int pid, int start_time){
         chart->capacity = capacity;
     }
 
-    chart->intervals[chart->count] = (RrInterval){pid, start_time};
+    chart->intervals[chart->count] = (GanttInterval){pid, start_time};
     chart->count++;
 }

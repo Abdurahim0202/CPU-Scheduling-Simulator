@@ -195,22 +195,22 @@ int main(){
         printf("Current test case: %s\n", test_cases[0].name);
     }
 
-    printf("\n");
-    printf("============================================\n");
-    printf("          SCHEDULING ALGORITHM MENU\n");
-    printf("============================================\n\n");
-    printf("  1. SPN (Shortest Process Next)\n");
-    printf("  2. SRT (Shortest Remaining Time)\n");
-    printf("  3. Round Robin\n");
-    printf("  4. MLFQ (Multi-Level Feedback Queue)\n");
-    printf("  5. Compare All Algorithms\n");
-    printf("  6. Exit\n");
-    printf("  7. Select Test Case\n\n");
     // Schedulers update the working copy, leaving the input ready for another run.
     Process run_processes[MAX_PROCESSES];
 
-    printf("--------------------------------------------\n");
     while(1){
+        printf("\n");
+        printf("============================================\n");
+        printf("          SCHEDULING ALGORITHM MENU\n");
+        printf("============================================\n\n");
+        printf("  1. SPN (Shortest Process Next)\n");
+        printf("  2. SRT (Shortest Remaining Time)\n");
+        printf("  3. Round Robin\n");
+        printf("  4. MLFQ (Multi-Level Feedback Queue)\n");
+        printf("  5. Compare All Algorithms\n");
+        printf("  6. Exit\n");
+        printf("  7. Select Test Case\n\n");
+        printf("--------------------------------------------\n");
         int choice = read_number("  Enter your choice (1-7): ", 7);
         if(choice == -1){
             break;
