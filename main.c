@@ -15,11 +15,12 @@ typedef struct {
 } TestCase;
 
 static const TestCase test_cases[] = {
-    {"Required Sample (required_sample.txt)", "required_sample.txt"},
+    {"Required Sample (00_required_sample.txt)", "test_cases/00_required_sample.txt"},
     {"Idle Periods", "test_cases/01_idle_periods.txt"},
     {"Preemption", "test_cases/02_preemption.txt"},
     {"Mixed Bursts", "test_cases/03_mixed_bursts.txt"},
-    {"Tie Breaking", "test_cases/04_tie_breaking.txt"}
+    {"Tie Breaking", "test_cases/04_tie_breaking.txt"},
+    {"Single Process", "test_cases/05_single_process.txt"}
 };
 
 // Return -1 at end of input, 0 for an invalid line, or the entered number.
