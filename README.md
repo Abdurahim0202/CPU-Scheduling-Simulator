@@ -21,7 +21,7 @@ The simulator prints scheduling timelines (Gantt charts) and performance measure
 | `scheduler.h` | Defines the shared `Process` structure and scheduling function declarations. |
 | `scheduler.c` | Implements SPN, SRT, and Round Robin, including their scheduling output. |
 | `mlfq.c` | Implements MLFQ queues, process admission, execution, demotion, preemption, and timeline output. |
-| `processes.txt` | Input data for a scheduling run. |
+| `required_sample.txt` | Official sample input from the assignment. |
 
 ## Requirements
 
@@ -53,7 +53,7 @@ For example:
 Enter the Round Robin time quantum (1-5): 2
 ```
 
-The test case menu offers `processes.txt` and the four saved cases in `test_cases/`. Choose **Back** to return to the scheduler menu. The full scheduler menu appears again after each run. Run the program from the project directory so it can find the input files.
+The test case menu offers **Required Sample** (`required_sample.txt`) and the four saved cases in `test_cases/`. Choose **Back** to return to the scheduler menu. The full scheduler menu appears again after each run. Run the program from the project directory so it can find the input files.
 
 ## Input Format
 
@@ -159,7 +159,7 @@ The improved version also prints queue movements, such as `Time 2: P1 moved from
 
 Development included manual testing of SPN, SRT, and MLFQ across multiple process configurations. Following integration with RR, all four algorithms were compiled and run together on an idle-period workload and a staggered-arrival workload.
 
-Representative test inputs are below. Copy one into `processes.txt` before running.
+Representative inputs used during development are below. For the official sample, choose **Required Sample** in the test case menu.
 
 **Test A — Staggered arrivals and different burst times**
 

@@ -15,7 +15,7 @@ typedef struct {
 } TestCase;
 
 static const TestCase test_cases[] = {
-    {"Default workload", "processes.txt"},
+    {"Required Sample (required_sample.txt)", "required_sample.txt"},
     {"Idle Periods", "test_cases/01_idle_periods.txt"},
     {"Preemption", "test_cases/02_preemption.txt"},
     {"Mixed Bursts", "test_cases/03_mixed_bursts.txt"},
@@ -82,7 +82,7 @@ static void print_comparison_row(const char *name, SchedulerStats stats){
  *   first line:  how many processes (1 to 100)
  *   each later line:  pid  arrival_time  burst_time
  *
- * Example (see processes.txt):
+ * Example:
  *   4
  *   1 0 12
  *   2 2 7

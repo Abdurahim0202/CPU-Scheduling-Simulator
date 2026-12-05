@@ -4,7 +4,7 @@
 /*
  * One process the schedulers run.
  *
- * pid, arrival_time, and burst_time come from processes.txt.
+ * pid, arrival_time, and burst_time come from the selected input file.
  * The other fields are filled in while a scheduler runs.
  *
  * remaining_time   CPU time still left. Preemptive algorithms
