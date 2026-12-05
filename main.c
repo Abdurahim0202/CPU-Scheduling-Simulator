@@ -59,7 +59,7 @@ static int read_number(const char *prompt, int maximum){
 static int prompt_quantum(void){
     int quantum;
     do {
-        quantum = read_number("  Enter the Round Robin time quantum (1-5): ", MAX_QUANTUM);
+        quantum = read_number(" *** Enter the Round Robin time quantum (1-5): ", MAX_QUANTUM);
         if(quantum == 0){
             printf("Invalid quantum. Please enter a number between 1 and %d.\n", MAX_QUANTUM);
         }
@@ -97,7 +97,7 @@ static int load_processes(const char *filename, Process processes[]){
         printf("Error opening file: %s\n", filename);
         return 0;
     }
-    printf("File Opened Successfully.\n");
+    printf("\n ---File Opened Successfully.--- \n");
 
     // Read the first line to see how many processes to expect.
     int count = 0;
@@ -174,6 +174,7 @@ static int load_processes(const char *filename, Process processes[]){
 
     // Show the process list we loaded before running the schedulers.
     printf("\n");
+    printf("============================================\n");
     printf("Number of Processes: %d\n", count);
     printf("Process Data:\n");
     for(int i = 0; i < count; i++){
@@ -188,14 +189,41 @@ static int load_processes(const char *filename, Process processes[]){
     return count;
 }
 
+// Return the process count, 0 for Back, or -1 at end of input.
+static int prompt_test_case(Process processes[]){
+    int case_count = sizeof test_cases / sizeof test_cases[0];
+    int back_choice = case_count + 1;
+    while(1){
+        printf("\n===== Select Test Case =====\n");
+        for(int i = 0; i < case_count; i++){
+            printf("  %d. %s\n", i + 1, test_cases[i].name);
+        }
+        printf("  %d. Back\n", back_choice);
+
+        int selection = read_number("  Enter your test case choice: ", back_choice);
+        if(selection == -1){
+            return -1;
+        }
+        if(selection == back_choice){
+            return 0;
+        }
+        if(selection == 0){
+            printf("Invalid test case choice. Please enter a number between 1 and %d.\n", back_choice);
+            continue;
+        }
+
+        const TestCase *selected_case = &test_cases[selection - 1];
+        int count = load_processes(selected_case->filename, processes);
+        if(count > 0){
+            printf("Selected test case: %s\n", selected_case->name);
+            return count;
+        }
+    }
+}
+
 int main(){
     Process processes[MAX_PROCESSES];
-    int count = load_processes(test_cases[0].filename, processes);
-    if(count > 0){
-        printf("Current test case: %s\n", test_cases[0].name);
-    }
-
-    // Schedulers update the working copy, leaving the input ready for another run.
+    // Schedulers update the working copy, leaving the selected workload intact.
     Process run_processes[MAX_PROCESSES];
 
     while(1){
@@ -208,52 +236,37 @@ int main(){
         printf("  3. Round Robin\n");
         printf("  4. MLFQ (Multi-Level Feedback Queue)\n");
         printf("  5. Compare All Algorithms\n");
-        printf("  6. Exit\n");
-        printf("  7. Select Test Case\n\n");
+        printf("  6. Exit\n\n");
         printf("--------------------------------------------\n");
-        int choice = read_number("  Enter your choice (1-7): ", 7);
+        int choice = read_number("  Enter your choice (1-6): ", 6);
         if(choice == -1){
             break;
         }
         if(choice == 0){
-            printf("Invalid choice. Please enter a number between 1 and 7.\n");
+            printf("Invalid choice. Please enter a number between 1 and 6.\n");
             continue;
         }
         if(choice == 6){
             printf("\n\n===== Exiting =====\n");
             break;
         }
-        if(choice == 7){
-            int case_count = sizeof test_cases / sizeof test_cases[0];
-            int back_choice = case_count + 1;
-            printf("\n===== Select Test Case =====\n");
-            for(int i = 0; i < case_count; i++){
-                printf("  %d. %s\n", i + 1, test_cases[i].name);
-            }
-            printf("  %d. Back\n", back_choice);
-            int selection = read_number("  Enter your test case choice: ", back_choice);
-            if(selection == -1){
-                break;
-            }
-            if(selection == 0){
-                printf("Invalid test case choice. Please enter a number between 1 and %d.\n", back_choice);
-            }
-            else if(selection != back_choice){
-                const TestCase *selected_case = &test_cases[selection - 1];
-                int loaded_count = load_processes(selected_case->filename, processes);
-                if(loaded_count > 0){
-                    count = loaded_count;
-                    printf("Current test case: %s\n", selected_case->name);
-                }
-            }
-            continue;
+        int count = prompt_test_case(processes);
+        if(count == -1){
+            break;
         }
         if(count == 0){
-            printf("No workload loaded. Use option 7 to select a test case.\n");
             continue;
         }
 
-        // The number of processes can change when a different test case is loaded.
+        // Only Round Robin and Compare All need a time quantum.
+        int quantum = 0;
+        if(choice == 3 || choice == 5){
+            quantum = prompt_quantum();
+            if(quantum == -1){
+                break;
+            }
+        }
+
         size_t process_bytes = count * sizeof processes[0];
         if(choice == 1){
             printf("\n\n===== SPN =====\n");
@@ -266,10 +279,6 @@ int main(){
             srt(run_processes, count);
         }
         else if(choice == 3){
-            int quantum = prompt_quantum();
-            if(quantum == -1){
-                break;
-            }
             printf("\n\n===== Round Robin =====\n");
             memcpy(run_processes, processes, process_bytes);
             round_robin(run_processes, count, quantum);
@@ -280,10 +289,6 @@ int main(){
             mlfq(run_processes, count);
         }
         else if(choice == 5){
-            int quantum = prompt_quantum();
-            if(quantum == -1){
-                break;
-            }
             // Restore the same starting process data before each scheduler runs.
             printf("\n\n===== SPN =====\n");
             memcpy(run_processes, processes, process_bytes);
@@ -312,6 +317,7 @@ int main(){
             print_comparison_row(rr_name, rr_stats);
             print_comparison_row("MLFQ", mlfq_stats);
         }
+        printf("\n=== END ===\n");
     }
     return 0;
 }

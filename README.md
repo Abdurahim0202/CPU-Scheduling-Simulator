@@ -45,7 +45,7 @@ Run the simulator:
 ./scheduler
 ```
 
-The simulator starts with `processes.txt`. Choose **1–4** to run an individual scheduler, **5** to compare all four on the active workload, or **6** to exit. Round Robin and Compare All ask for an integer quantum from **1 to 5**. MLFQ uses its own fixed queue quanta.
+Choose **1–4** for an individual scheduler, **5** to compare all four, or **6** to exit. After choosing a scheduler, pick a test case. Round Robin and Compare All then ask for an integer quantum from **1 to 5**. MLFQ uses its own fixed queue quanta.
 
 For example:
 
@@ -53,7 +53,7 @@ For example:
 Enter the Round Robin time quantum (1-5): 2
 ```
 
-Choose **7. Select Test Case** to switch between the default workload and the four saved cases in `test_cases/` during the same session. Run the program from the project directory so it can find the input files.
+The test case menu offers `processes.txt` and the four saved cases in `test_cases/`. Choose **Back** to return to the scheduler menu. The full scheduler menu appears again after each run. Run the program from the project directory so it can find the input files.
 
 ## Input Format
 
