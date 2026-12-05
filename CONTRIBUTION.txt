@@ -1,0 +1,28 @@
+CPU Scheduling Simulator
+CMPS 311 – Group Project II
+Fall 2026
+
+**Contribution Statement**
+
+**Abdurahim S.**
+
+- Created the GitHub repository and established the project file structure.
+- Developed the main.c file and interactive menu system.
+- Implemented Shortest Remaining Time (SRT) and Multilevel Feedback Queue (MLFQ).
+- Organized branch merges and managed repository owner responsibilities.
+
+**Jorge M.**
+
+- Implemented Shortest Process Next (SPN) and Round Robin (RR).
+- Added descriptive code comments to improve readability and maintainability.
+- Conducted final testing and verified scheduling results.
+- Wrote and organized the project report.
+- Researched technical references and prepared the Works Cited.
+- Collected and organized the final project files for submission.
+- Responsible for submitting the completed project.
+
+**Shared Responsibilities**
+
+- Collaborative project planning and algorithm development.
+- Communication and coordination throughout development.
+- Ensuring the project meets the specified requirements.
