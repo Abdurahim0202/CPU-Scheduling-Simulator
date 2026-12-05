@@ -37,6 +37,9 @@ typedef struct {
     double throughput;
 } SchedulerStats;
 
+/* Print one row of results for each process. */
+void print_process_statistics(const char *name, const Process processes[], int n);
+
 /* Shortest Process Next: non-preemptive. Once a process starts, it runs to completion. */
 SchedulerStats spn(Process processes[], int n);
 

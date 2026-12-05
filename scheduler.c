@@ -31,6 +31,19 @@ typedef struct {
 
 static void print_gantt_chart(const GanttInterval intervals[], size_t count, int current_time);
 
+// Print each process's arrival, burst, and recorded times.
+void print_process_statistics(const char *name, const Process processes[], int n) {
+    printf("\n%s Process Statistics:\n", name);
+    printf("%-12s %10s %10s %10s %10s %10s %10s\n",
+           "PID", "AT", "BT", "CT", "TAT", "WT", "RespT");
+    for (int i = 0; i < n; i++) {
+        printf("P%-11d %10d %10d %10d %10d %10d %10d\n",
+               processes[i].pid, processes[i].arrival_time, processes[i].burst_time,
+               processes[i].completion_time, processes[i].turnaround_time,
+               processes[i].waiting_time, processes[i].response_time);
+    }
+}
+
 /*
  * SPN (Shortest Process Next), also called non-preemptive SJF.
  *
@@ -240,6 +253,9 @@ SchedulerStats srt(Process processes[], int n) {
         }
         previous = selected;
     }
+
+    print_process_statistics("SRT", processes, n);
+
     for(int i = 0; i < n; i++){
         total_response_time += processes[i].response_time; 
         total_turnaround_time += processes[i].turnaround_time; 
@@ -414,15 +430,10 @@ SchedulerStats round_robin(Process processes[], int n, int quantum){
             }
         }
 
-    // Print each process's results and add its times to the totals.
-    printf("\nRound Robin Process Statistics:\n");
-    printf("%-12s %10s %10s %10s %10s %10s %10s\n",
-           "PID", "AT", "BT", "CT", "TAT", "WT", "RespT");
+    print_process_statistics("Round Robin", processes, n);
+
+    // Add up each process's times before calculating the averages.
     for (int i = 0; i < n; i++) {
-        printf("P%-11d %10d %10d %10d %10d %10d %10d\n",
-               processes[i].pid, processes[i].arrival_time, processes[i].burst_time,
-               processes[i].completion_time, processes[i].turnaround_time,
-               processes[i].waiting_time, processes[i].response_time);
         total_response_time += processes[i].response_time;
         total_turnaround_time += processes[i].turnaround_time;
         total_waiting_time += processes[i].waiting_time;

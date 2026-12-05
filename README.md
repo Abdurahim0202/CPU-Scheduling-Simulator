@@ -222,7 +222,7 @@ The team also tested initial idle time and processes finishing exactly at MLFQ q
 
 ## Current Scope and Remaining Improvements
 
-SPN and Round Robin print per-process results. SRT and MLFQ still need to print the per-process results they calculate.
+All four schedulers print completion, turnaround, waiting, and response times for each process. SRT, Round Robin, and MLFQ show these values in a table with the process ID, arrival time, and burst time.
 
 ## AI Assistance
 

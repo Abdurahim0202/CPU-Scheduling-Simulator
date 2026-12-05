@@ -209,8 +209,11 @@ SchedulerStats mlfq(Process processes[], int n){
             mlfq_enqueue_front(&queues[level], running);
         }
     }
-    // Print the last chart interval and add up the times for the averages.
+    // Finish the chart before printing the per-process results.
     print_mlfq_interval(last_interval);
+    print_process_statistics("MLFQ", processes, n);
+
+    // Add up each process's times before calculating the averages.
     for(int i = 0; i < n; i++){
         total_waiting += processes[i].waiting_time;
         total_turnaround += processes[i].turnaround_time;
